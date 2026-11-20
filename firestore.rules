@@ -32,6 +32,7 @@ service cloud.firestore {
                 || getTeacherProfile(request.auth.uid).role == 'deputy'
                 || getTeacherProfile(request.auth.uid).role == 'admin'
                 || getTeacherProfile(request.auth.uid).role == 'discipline'
+                || getTeacherProfile(request.auth.uid).role == 'staff'
                 || getTeacherProfile(request.auth.uid).role == 'teacher'))
         );
     }
@@ -44,6 +45,60 @@ service cloud.firestore {
           (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
             && getTeacherProfile(request.auth.uid).role == 'admin')
         );
+    }
+
+    function isPortfolioTemplateManager() {
+      return isSignedIn()
+        && (
+          request.auth.token.email == 'piyarat.bct@gmail.com'
+          ||
+          (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+            && (getTeacherProfile(request.auth.uid).role == 'admin'
+                || getTeacherProfile(request.auth.uid).role == 'academic'))
+        );
+    }
+
+    function isPortfolioContributor() {
+      return isSignedIn()
+        && (
+          request.auth.token.email == 'piyarat.bct@gmail.com'
+          ||
+          (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+            && (getTeacherProfile(request.auth.uid).role == 'teacher'
+                || getTeacherProfile(request.auth.uid).role == 'special_teacher'
+                || getTeacherProfile(request.auth.uid).role == 'academic'
+                || getTeacherProfile(request.auth.uid).role == 'deputy'
+                || getTeacherProfile(request.auth.uid).role == 'admin'))
+        );
+    }
+
+    function isPortfolioManager() {
+      return isSignedIn()
+        && (
+          request.auth.token.email == 'piyarat.bct@gmail.com'
+          ||
+          (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+            && (getTeacherProfile(request.auth.uid).role == 'academic'
+                || getTeacherProfile(request.auth.uid).role == 'deputy'
+                || getTeacherProfile(request.auth.uid).role == 'admin'))
+        );
+    }
+
+    function isValidPortfolioEntry(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.studentId is string && data.studentId.size() > 0 && data.studentId.size() <= 128
+        && data.sectionId is string && data.sectionId.size() > 0 && data.sectionId.size() <= 128
+        && data.academicYear is string && data.academicYear.size() > 0 && data.academicYear.size() <= 20
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 300
+        && (!('description' in data) || (data.description is string && data.description.size() <= 5000))
+        && (!('subjectOrCategory' in data) || (data.subjectOrCategory is string && data.subjectOrCategory.size() <= 200))
+        && (!('achievementLevel' in data) || (data.achievementLevel is string && data.achievementLevel.size() <= 200))
+        && (!('activityDate' in data) || (data.activityDate is string && data.activityDate.size() <= 30))
+        && (!('images' in data) || (data.images is list && data.images.size() <= 4))
+        && data.createdById is string && data.createdById.size() > 0 && data.createdById.size() <= 128
+        && data.createdByName is string && data.createdByName.size() <= 200
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
     }
 
     function isValidId(id) {
@@ -59,8 +114,11 @@ service cloud.firestore {
                     && request.resource.data.thaiName is string
                     && request.resource.data.thaiName.size() <= 200
                     && (request.resource.data.role == 'teacher' 
+                        || request.resource.data.role == 'special_teacher'
                         || request.resource.data.role == 'academic' 
                         || request.resource.data.role == 'deputy' 
+                        || request.resource.data.role == 'discipline'
+                        || request.resource.data.role == 'staff'
                         || request.resource.data.role == 'admin');
       allow update: if isSignedIn() && (request.auth.uid == teacherId || isAdmin())
                     && request.resource.data.email == resource.data.email
@@ -119,7 +177,9 @@ service cloud.firestore {
 
     match /config/{configId} {
       allow read: if true;
-      allow write: if isAcademic() || isAdmin();
+      allow write: if configId == 'portfolioTemplate'
+        ? isPortfolioTemplateManager()
+        : (isAcademic() || isAdmin());
     }
 
     match /schoolCalendar/{calendarId} {
@@ -258,6 +318,23 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow write: if isAcademic() || isAdmin();
     }
+    match /student_portfolios/{entryId} {
+      allow read: if isSignedIn();
+      allow create: if isPortfolioContributor()
+                    && request.resource.data.id == entryId
+                    && request.resource.data.createdById == request.auth.uid
+                    && isValidPortfolioEntry(request.resource.data);
+      allow update: if isSignedIn()
+                    && isValidPortfolioEntry(request.resource.data)
+                    && request.resource.data.id == resource.data.id
+                    && request.resource.data.studentId == resource.data.studentId
+                    && request.resource.data.createdById == resource.data.createdById
+                    && request.resource.data.createdAt == resource.data.createdAt
+                    && (resource.data.createdById == request.auth.uid || isPortfolioManager());
+      allow delete: if isSignedIn()
+                    && (resource.data.createdById == request.auth.uid || isPortfolioManager());
+    }
+
     match /deleted_students/{studentId} {
       allow read, write: if isStudentManager() || isAdmin();
     }

@@ -44,11 +44,22 @@ export const StudentRosterPrintTemplate: React.FC<StudentRosterPrintTemplateProp
   const [purposeNote, setPurposeNote] = useState('');
   const [layout, setLayout] = useState<'portrait' | 'landscape'>('portrait');
   const [signatureCount, setSignatureCount] = useState<number>(homeroomTeachers?.length >= 2 ? 2 : 1);
+  const [genderFilter, setGenderFilter] = useState<'all' | 'male' | 'female'>('all');
 
   // Filter & sort active students by number
-  const activeStudents = students
+  const allActiveStudents = students
     .filter(s => s.status === 'active' || !s.status)
     .sort((a, b) => (Number(a.number || '999') - Number(b.number || '999')));
+
+  const totalMaleCount = allActiveStudents.filter(s => s.gender === 'male').length;
+  const totalFemaleCount = allActiveStudents.filter(s => s.gender === 'female').length;
+
+  const activeStudents = genderFilter === 'all'
+    ? allActiveStudents
+    : allActiveStudents.filter(s => s.gender === genderFilter);
+
+  const genderLabelSuffix =
+    genderFilter === 'male' ? '_เฉพาะเพศชาย' : genderFilter === 'female' ? '_เฉพาะเพศหญิง' : '';
 
   const STUDENTS_PER_PAGE = layout === 'landscape' ? 22 : 28;
   const pages: Student[][] = [];
@@ -69,7 +80,7 @@ export const StudentRosterPrintTemplate: React.FC<StudentRosterPrintTemplateProp
     <PDFPrintHelper
       onClose={onClose}
       layout={layout}
-      documentTitle={`ใบรายชื่อ_${gradeLevel}_ปีการศึกษา_${academicYear}`}
+      documentTitle={`ใบรายชื่อ_${gradeLevel}${genderLabelSuffix}_ปีการศึกษา_${academicYear}`}
     >
       {/* Control Bar for Print Customization (hidden during print) */}
       <div className="print:hidden max-w-4xl mx-auto my-4 p-4 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200 text-slate-800 space-y-3">
@@ -276,22 +287,49 @@ export const StudentRosterPrintTemplate: React.FC<StudentRosterPrintTemplateProp
             </div>
           )}
 
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-600">จุดลงลายมือชื่อครูประจำชั้น:</span>
-            <button
-              type="button"
-              onClick={() => setSignatureCount(1)}
-              className={`px-3 py-1 rounded-md font-bold transition-all ${signatureCount === 1 ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
-            >
-              1 จุด (ครูประจำชั้นเดี่ยว)
-            </button>
-            <button
-              type="button"
-              onClick={() => setSignatureCount(2)}
-              className={`px-3 py-1 rounded-md font-bold transition-all ${signatureCount === 2 ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
-            >
-              2 จุด (ครูประจำชั้น 2 ท่าน)
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-600">เลือกเพศนักเรียน:</span>
+              <button
+                type="button"
+                onClick={() => setGenderFilter('all')}
+                className={`px-3 py-1 rounded-md font-bold transition-all ${genderFilter === 'all' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+              >
+                ทั้งหมด ({allActiveStudents.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setGenderFilter('male')}
+                className={`px-3 py-1 rounded-md font-bold transition-all ${genderFilter === 'male' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+              >
+                เฉพาะชาย ({totalMaleCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setGenderFilter('female')}
+                className={`px-3 py-1 rounded-md font-bold transition-all ${genderFilter === 'female' ? 'bg-pink-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+              >
+                เฉพาะหญิง ({totalFemaleCount})
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-600">จุดลงลายมือชื่อครูประจำชั้น:</span>
+              <button
+                type="button"
+                onClick={() => setSignatureCount(1)}
+                className={`px-3 py-1 rounded-md font-bold transition-all ${signatureCount === 1 ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+              >
+                1 จุด (ครูประจำชั้นเดี่ยว)
+              </button>
+              <button
+                type="button"
+                onClick={() => setSignatureCount(2)}
+                className={`px-3 py-1 rounded-md font-bold transition-all ${signatureCount === 2 ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+              >
+                2 จุด (ครูประจำชั้น 2 ท่าน)
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -308,7 +346,14 @@ export const StudentRosterPrintTemplate: React.FC<StudentRosterPrintTemplateProp
                   <span><strong>ระดับชั้น:</strong> {gradeLevel}</span>
                   <span><strong>ภาคเรียนที่:</strong> {semester}</span>
                   <span><strong>ปีการศึกษา:</strong> {academicYear}</span>
-                  <span><strong>จำนวนนักเรียน:</strong> {activeStudents.length} คน (ชาย {activeStudents.filter(s => s.gender === 'male').length} / หญิง {activeStudents.filter(s => s.gender === 'female').length})</span>
+                  <span>
+                    <strong>จำนวนนักเรียน:</strong> {activeStudents.length} คน{' '}
+                    {genderFilter === 'all'
+                      ? `(ชาย ${totalMaleCount} / หญิง ${totalFemaleCount})`
+                      : genderFilter === 'male'
+                        ? '(เฉพาะเพศชาย)'
+                        : '(เฉพาะเพศหญิง)'}
+                  </span>
                 </div>
                 {purposeNote && (
                   <p className="text-center font-bold text-indigo-900 mt-1">
@@ -437,7 +482,16 @@ export const StudentRosterPrintTemplate: React.FC<StudentRosterPrintTemplateProp
                 </tr>
               </thead>
               <tbody>
-                {pageStudents.map((student, sIdx) => {
+                {pageStudents.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={35}
+                      className="border border-black py-6 text-center text-slate-500"
+                    >
+                      ไม่พบรายชื่อนักเรียน{genderFilter === 'male' ? 'เพศชาย' : genderFilter === 'female' ? 'เพศหญิง' : ''}ในห้องนี้
+                    </td>
+                  </tr>
+                ) : pageStudents.map((student, sIdx) => {
                   const globalIndex = pageIdx * STUDENTS_PER_PAGE + sIdx + 1;
                   return (
                     <tr key={student.id} className="h-7 hover:bg-slate-50">
@@ -521,7 +575,11 @@ export const StudentRosterPrintTemplate: React.FC<StudentRosterPrintTemplateProp
               <div className="flex justify-between items-start mb-6">
                 <div className="text-[11px] text-slate-600 space-y-0.5">
                   <p>พิมพ์จากระบบบริหารจัดการสถานศึกษา • วันที่พิมพ์: {new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
-                  <p>จำนวนนักเรียนทั้งหมดในห้อง: {activeStudents.length} คน (ชาย {activeStudents.filter(s => s.gender === 'male').length} / หญิง {activeStudents.filter(s => s.gender === 'female').length})</p>
+                  <p>
+                    {genderFilter === 'all'
+                      ? `จำนวนนักเรียนทั้งหมดในห้อง: ${activeStudents.length} คน (ชาย ${totalMaleCount} / หญิง ${totalFemaleCount})`
+                      : `จำนวนนักเรียนในใบรายชื่อนี้ (${genderFilter === 'male' ? 'เฉพาะเพศชาย' : 'เฉพาะเพศหญิง'}): ${activeStudents.length} คน`}
+                  </p>
                 </div>
               </div>
 

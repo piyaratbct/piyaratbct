@@ -14,6 +14,7 @@ const ROLE_LABELS: Record<string, string> = {
   academic: "ฝ่ายวิชาการ",
   discipline: "ฝ่ายปกครอง",
   teacher: "ครูผู้สอน",
+  special_teacher: "ครูพิเศษ",
   staff: "บุคลากรทั่วไป"
 };
 
@@ -40,7 +41,7 @@ export function StaffManager({ currentTeacher }: StaffManagerProps) {
         });
         // Sort by role then name
         fetched.sort((a, b) => {
-          const roleWeight = { admin: 1, deputy: 2, academic: 3, discipline: 4, teacher: 5, staff: 6 } as any;
+          const roleWeight = { admin: 1, deputy: 2, academic: 3, discipline: 4, teacher: 5, special_teacher: 6, staff: 7 } as any;
           const wA = roleWeight[a.role || 'teacher'] || 99;
           const wB = roleWeight[b.role || 'teacher'] || 99;
           if (wA !== wB) return wA - wB;
@@ -182,6 +183,7 @@ export function StaffManager({ currentTeacher }: StaffManagerProps) {
                             <option value="academic">ฝ่ายวิชาการ</option>
                             <option value="discipline">ฝ่ายปกครอง</option>
                             <option value="teacher">ครูผู้สอน</option>
+                            <option value="special_teacher">ครูพิเศษ</option>
                             <option value="staff">บุคลากรทั่วไป</option>
                           </select>
                         ) : (

@@ -36,7 +36,7 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
   const [affiliation, setAffiliation] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [regPassword, setRegPassword] = useState('');
-  const [regRole, setRegRole] = useState<'teacher' | 'academic' | 'discipline' | 'deputy' | 'admin' | 'staff'>('teacher');
+  const [regRole, setRegRole] = useState<'teacher' | 'special_teacher' | 'academic' | 'discipline' | 'deputy' | 'admin' | 'staff'>('teacher');
   const [academicPasscode, setAcademicPasscode] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
@@ -191,13 +191,15 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
     setSuccessMsg('');
     setIsLoading(true);
 
-    if (!regEmail || !thaiName || !englishName || !employeeId || !phoneNumber || (regRole === 'teacher' && !affiliation) || !displayName || !regPassword) {
+    const isTeachingRole = regRole === 'teacher' || regRole === 'special_teacher';
+
+    if (!regEmail || !thaiName || !englishName || !employeeId || !phoneNumber || (isTeachingRole && !affiliation) || !displayName || !regPassword) {
       setErrorMsg('กรุณากรอกข้อมูลให้ครบถ้วนทุกช่อง');
       setIsLoading(false);
       return;
     }
 
-    if (regRole !== 'teacher' && academicPasscode.trim() !== 'admin 2516') {
+    if (!isTeachingRole && academicPasscode.trim() !== 'admin 2516') {
       setErrorMsg('รหัสตรวจรับสิทธิ์ควบคุมดูแลผู้บริหารระบบไม่ถูกต้อง (กรุณาติดต่อผู้ดูแลระบบเพื่อขอรับรหัสผ่านที่ถูกต้อง)');
       setIsLoading(false);
       return;
@@ -591,12 +593,13 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
                   disabled={isLoading}
                   value={regRole}
                   onChange={(e) => {
-                    setRegRole(e.target.value as 'teacher' | 'academic' | 'discipline' | 'deputy' | 'admin' | 'staff');
+                    setRegRole(e.target.value as 'teacher' | 'special_teacher' | 'academic' | 'discipline' | 'deputy' | 'admin' | 'staff');
                     setAcademicPasscode('');
                   }}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 cursor-pointer"
                 >
                   <option value="teacher">คุณครูผู้สอน (ลงประวัติ จัดเตรียมเอกสาร และเซ็นชื่อตนเอง)</option>
+                  <option value="special_teacher">ครูพิเศษ (สอนรายวิชาพิเศษ/วิทยากร จัดเตรียมเอกสาร และประเมินผล)</option>
                   <option value="academic">หัวหน้าฝ่ายวิชาการ (ดูแลภาพรวม ตรวจสอบรับรองและลงชื่อผ่านแดชบอร์ด)</option>
                   <option value="discipline">หัวหน้าฝ่ายปกครอง (ดูแลภาพรวมงานปกครอง วินัยนักเรียน)</option>
                   <option value="deputy">รองผู้อำนวยการ (ดูแลฝ่ายวิชาการ ตรวจสอบรับรองลงนามรายงาน)</option>
@@ -605,7 +608,7 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
                 </select>
               </div>
 
-              {regRole !== 'teacher' && (
+              {regRole !== 'teacher' && regRole !== 'special_teacher' && (
                 <div className="bg-violet-50 border border-violet-100 p-3.5 rounded-xl space-y-2 animate-in slide-in-from-top duration-200">
                   <label className="block text-xs font-black text-violet-900 flex items-center gap-1.5">
                     <KeyRound className="h-4 w-4 text-violet-600" />
@@ -691,7 +694,7 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
                 </div>
               </div>
 
-              {regRole === 'teacher' && (
+              {(regRole === 'teacher' || regRole === 'special_teacher') && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
                     <Building2 className="h-3 w-3 text-slate-400" />

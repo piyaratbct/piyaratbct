@@ -78,7 +78,19 @@ export function OnlineUsersIndicator({ currentTeacher, teachers }: Props) {
                     </div>
                   </div>
                   <div className="text-[9px] sm:text-[10px] text-slate-400">
-                    {t.role === 'admin' ? 'ผู้ดูแล' : t.role === 'academic' ? 'วิชาการ' : t.role === 'deputy' ? 'รองฯ' : 'ครู'}
+                    {t.role === 'admin'
+                      ? 'ผู้ดูแล'
+                      : t.role === 'academic'
+                      ? 'วิชาการ'
+                      : t.role === 'deputy'
+                      ? 'รองฯ'
+                      : t.role === 'discipline'
+                      ? 'ปกครอง'
+                      : t.role === 'staff'
+                      ? 'ธุรการ'
+                      : t.role === 'special_teacher'
+                      ? 'ครูพิเศษ'
+                      : 'ครู'}
                   </div>
                 </div>
               ))}

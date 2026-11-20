@@ -47,7 +47,7 @@ export const AdminMonitoringDashboard: React.FC<AdminMonitoringDashboardProps> =
   const pendingPlans = useMemo(() => plans.filter(p => p.status === 'submitted' || p.status === 'draft'), [plans]); // Or whatever logic for pending plans
 
   const teacherStats = useMemo(() => {
-    return teachers.filter(t => t.role === 'teacher').map(t => {
+    return teachers.filter(t => t.role === 'teacher' || t.role === 'special_teacher').map(t => {
       const teacherRecords = records.filter(r => r.teacherId === t.id);
       const teacherPlans = plans.filter(p => p.teacherId === t.id);
 

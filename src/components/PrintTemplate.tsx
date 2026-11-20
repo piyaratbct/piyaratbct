@@ -422,7 +422,7 @@ export function PrintTemplate({ record, teacher, academicHead, currentUser, cust
         
         {!isFullyApproved ? (
           <div className="text-[10px] bg-amber-50 border border-amber-200 text-amber-900 px-3 py-1.5 rounded-xl font-bold">
-            {currentUser?.role === 'teacher' 
+            {currentUser?.role === 'teacher' || currentUser?.role === 'special_teacher'
               ? "💡 ตรวจสอบเนื้อหาด้านล่างให้เรียบร้อย และรอหัวหน้าฝ่ายวิชาการตรวจสอบเพื่อลงชื่อตรวจรับรองหลักสูตร" 
               : "💡 เลื่อนดูด้านล่างและคลิกปุ่มแผ่นตราสีเพื่อจำลองลายมือชื่อและลงชื่อตรวจรับรองหลังสอนได้ทันที"}
           </div>

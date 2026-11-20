@@ -385,7 +385,7 @@ export const CharacterAssessmentView: React.FC<CharacterAssessmentViewProps> = (
     return 'bg-slate-50 text-slate-400 border-dashed border-slate-300';
   };
 
-  const isTeacherActionAllowed = currentTeacher?.role === 'admin' || currentTeacher?.role === 'academic' || currentTeacher?.role === 'teacher';
+  const isTeacherActionAllowed = currentTeacher?.role === 'admin' || currentTeacher?.role === 'academic' || currentTeacher?.role === 'teacher' || currentTeacher?.role === 'special_teacher';
 
   return (
     <div className="space-y-6">

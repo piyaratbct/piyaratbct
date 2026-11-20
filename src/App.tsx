@@ -962,7 +962,7 @@ export default function App() {
       !pEmployeeId ||
       !pPhoneNumber ||
       !pDisplayName ||
-      (currentTeacher.role === "teacher" && !pAffiliation)
+      ((currentTeacher.role === "teacher" || currentTeacher.role === "special_teacher") && !pAffiliation)
     ) {
       alert("กรุณากรอกข้อมูลโปรไฟล์ของคุณครูให้ครบทุกช่อง");
       return;
@@ -1062,6 +1062,7 @@ export default function App() {
       if (isEdit) {
         const roleMap: any = {
           teacher: "คุณครูผู้สอน",
+          special_teacher: "ครูพิเศษ",
           academic: "หัวหน้าฝ่ายวิชาการ",
           deputy: "รองผู้อำนวยการ",
           admin: "ผู้ดูแลระบบ",
@@ -2479,6 +2480,7 @@ export default function App() {
             systemAcademicYear={systemAcademicYear}
             systemSemester={systemSemester}
             teachers={teachers}
+            customLogo={customLogo}
             initialTab={classroomInitialTab}
             initialGrade={classroomInitialGrade}
             initialSubject={classroomInitialSubject}
@@ -2581,7 +2583,7 @@ export default function App() {
           allTeachers={teachers}
           teacher={
             teachers.find((t) => t.id === activePlanPrintPreview.teacherId) ||
-            (currentTeacher?.role === "teacher"
+            (currentTeacher?.role === "teacher" || currentTeacher?.role === "special_teacher"
               ? currentTeacher
               : DEFAULT_TEACHER)
           }
@@ -2823,7 +2825,7 @@ export default function App() {
                 />
               </div>
 
-              {currentTeacher?.role === "teacher" && (
+              {(currentTeacher?.role === "teacher" || currentTeacher?.role === "special_teacher") && (
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1 flex items-center gap-1">
                     <School className="h-3.5 w-3.5 text-slate-400" />

@@ -53,7 +53,7 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({
       </div>
 
       {/* Metrics cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs">
           <span className="text-[10px] text-slate-400 font-black uppercase tracking-wide block">จำนวนสมาชิกทั้งหมด</span>
           <span className="text-xl font-extrabold text-slate-800 mt-1 block">{teachers.length} บัญชี</span>
@@ -62,6 +62,12 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({
           <span className="text-[10px] text-slate-400 font-black uppercase tracking-wide block">คุณครูผู้สอนปกติ</span>
           <span className="text-xl font-extrabold text-sky-600 mt-1 block">
             {teachers.filter(t => !t.role || t.role === 'teacher').length} ท่าน
+          </span>
+        </div>
+        <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs">
+          <span className="text-[10px] text-slate-400 font-black uppercase tracking-wide block">ครูพิเศษ</span>
+          <span className="text-xl font-extrabold text-teal-600 mt-1 block">
+            {teachers.filter(t => t.role === 'special_teacher').length} ท่าน
           </span>
         </div>
         <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs">
@@ -127,6 +133,7 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({
               // Role Labels
               const roleLabels: any = {
                 teacher: { text: 'คุณครูผู้สอน', style: 'bg-sky-50 text-sky-600 border-sky-200' },
+                special_teacher: { text: 'ครูพิเศษ', style: 'bg-teal-50 text-teal-600 border-teal-200' },
                 academic: { text: 'หัวหน้าวิชาการ', style: 'bg-emerald-50 text-emerald-600 border-emerald-200' },
                 deputy: { text: 'รองผู้อำนวยการ', style: 'bg-pink-50 text-pink-600 border-pink-200' },
                 admin: { text: 'ผู้ดูแลระบบ', style: 'bg-violet-50 text-violet-600 border-violet-200' },
@@ -235,6 +242,7 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({
                                 className="w-full mt-1 px-2 py-1 text-xs rounded border border-slate-200"
                               >
                                 <option value="teacher">คุณครูผู้สอนปกติ</option>
+                                <option value="special_teacher">ครูพิเศษ (สอนรายวิชาพิเศษ / วิทยากร)</option>
                                 <option value="academic">ฝ่ายวิชาการ (ตรวจแผนฯ / บันทึกหลังสอน)</option>
                                 <option value="deputy">รองผู้อำนวยการ (อนุมัติ)</option>
                                 <option value="discipline">หัวหน้างานปกครอง (ตรวจสอบวินัย)</option>

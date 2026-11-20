@@ -13,7 +13,7 @@
         "phoneNumber": { "type": "string" },
         "affiliation": { "type": "string" },
         "displayName": { "type": "string" },
-        "role": { "type": "string", "enum": ["teacher", "academic", "deputy", "admin"] }
+        "role": { "type": "string", "enum": ["teacher", "special_teacher", "academic", "deputy", "admin", "discipline", "staff"] }
       },
       "required": ["id", "email", "thaiName", "englishName", "employeeId", "phoneNumber", "affiliation", "displayName"]
     },
@@ -84,6 +84,51 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["id", "studentId", "teacherId", "createdAt", "updatedAt"]
+    },
+    "PortfolioTemplate": {
+      "title": "PortfolioTemplate",
+      "description": "School-wide customizable student portfolio template configuration",
+      "type": "object",
+      "properties": {
+        "schoolNameTh": { "type": "string" },
+        "schoolNameEn": { "type": "string" },
+        "coverTitleTh": { "type": "string" },
+        "coverTitleEn": { "type": "string" },
+        "motto": { "type": "string" },
+        "themeColor": { "type": "string", "enum": ["navy", "emerald", "indigo", "crimson", "amber"] },
+        "coverStyle": { "type": "string", "enum": ["classic", "modern"] },
+        "showSchoolEmblem": { "type": "boolean" },
+        "footerNote": { "type": "string" },
+        "sections": { "type": "array" },
+        "updatedAt": { "type": "string" },
+        "updatedByName": { "type": "string" }
+      },
+      "required": ["schoolNameTh", "coverTitleTh", "themeColor", "coverStyle", "sections"]
+    },
+    "StudentPortfolioEntry": {
+      "title": "StudentPortfolioEntry",
+      "description": "Individual portfolio work, photo gallery, activity, certificate, or teacher note for a student",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "sectionId": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "semester": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "subjectOrCategory": { "type": "string" },
+        "achievementLevel": { "type": "string" },
+        "activityDate": { "type": "string" },
+        "images": { "type": "array" },
+        "isFeatured": { "type": "boolean" },
+        "createdById": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdByRole": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "studentId", "sectionId", "academicYear", "title", "createdById", "createdByName", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -102,6 +147,14 @@
     "/assessments/{assessmentId}": {
       "schema": "StudentAssessment",
       "description": "Student developmental assessments"
+    },
+    "/config/portfolioTemplate": {
+      "schema": "PortfolioTemplate",
+      "description": "School-wide customizable student portfolio template managed by admin and academic roles"
+    },
+    "/student_portfolios/{entryId}": {
+      "schema": "StudentPortfolioEntry",
+      "description": "Student portfolio entries contributed by teachers, special teachers, academic staff, deputies, and admins"
     }
   }
 }

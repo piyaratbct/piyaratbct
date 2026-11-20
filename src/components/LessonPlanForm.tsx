@@ -716,11 +716,11 @@ export function LessonPlanForm({
             
             {showCoTeacherDropdown && (
               <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto p-2 flex flex-col gap-1">
-                {teachers.filter(t => t.id !== teacherId && ['teacher', 'academic', 'deputy', 'admin'].includes(t.role || '')).length === 0 ? (
+                {teachers.filter(t => t.id !== teacherId && ['teacher', 'special_teacher', 'academic', 'deputy', 'admin'].includes(t.role || '')).length === 0 ? (
                   <p className="text-[10px] text-center text-slate-500 p-2">ไม่มีครูท่านอื่นในระบบ</p>
                 ) : (
                   teachers
-                    .filter(t => t.id !== teacherId && ['teacher', 'academic', 'deputy', 'admin'].includes(t.role || ''))
+                    .filter(t => t.id !== teacherId && ['teacher', 'special_teacher', 'academic', 'deputy', 'admin'].includes(t.role || ''))
                     .map(t => {
                       const isSelected = coTeachers.includes(t.id);
                       return (

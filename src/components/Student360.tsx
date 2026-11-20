@@ -1,14 +1,15 @@
 import { AvatarUpload } from "./AvatarUpload";
 import React, { useState } from 'react';
-import { Student, StudentAssessment, KindergartenAssessment, SubjectScore, DisciplineIncident } from "../types";
+import { Student, StudentAssessment, KindergartenAssessment, SubjectScore, DisciplineIncident, Teacher } from "../types";
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Tooltip } from "recharts";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { auth, db } from "../lib/firebase";
 import { 
   Search, User, GraduationCap, HeartPulse, TrendingUp, TrendingDown, Minus, 
-  BrainCircuit, Home, Activity, FileText,
+  BrainCircuit, Home, Activity, FileText, BookOpen,
   Award, AlertCircle, Calendar, Droplets, Download, ChevronDown, Printer, FileJson
 } from 'lucide-react';
+import { StudentPortfolioTab } from "./StudentPortfolioTab";
 
 // Mock Data
 const MOCK_STUDENTS = [
@@ -121,66 +122,127 @@ const getDisciplineActionLabel = (action: string) => {
   return map[action] || action;
 };
 
-export function Student360({ initialStudent }: { initialStudent?: Student | null }) {
+interface Student360Props {
+  initialStudent?: Student | null;
+  students?: Student[];
+  currentTeacher?: Teacher | null;
+  customLogo?: string | null;
+  systemAcademicYear?: string;
+  systemSemester?: string;
+}
+
+const mapRealStudentTo360 = (s: Student) => ({
+  id: s.id,
+  studentId: s.studentId || '',
+  firstName: s.firstName || '',
+  lastName: s.lastName || '',
+  nickname: s.nickname || '',
+  photoURL: s.photoURL || '',
+  grade: s.gradeLevel || '',
+  dob: s.dob || "ไม่ระบุ",
+  bloodType: s.bloodGroup || "ไม่ระบุ",
+  allergies: [s.allergicFood, s.allergicMedicine].filter(Boolean).join(', ') || "ไม่มี",
+  allergicFood: s.allergicFood || "ไม่มี",
+  allergicMedicine: s.allergicMedicine || "ไม่มี",
+  congenitalDisease: s.congenitalDisease || "ไม่มี",
+  medicalInfo: s.medicalInfo || "ไม่มี",
+  fatherName: s.fatherName || [s.fatherFirstName, s.fatherLastName].filter(Boolean).join(' ') || "ไม่ระบุ",
+  motherName: s.motherName || [s.motherFirstName, s.motherLastName].filter(Boolean).join(' ') || "ไม่ระบุ",
+  fatherPhone: s.fatherPhone || "ไม่ระบุ",
+  motherPhone: s.motherPhone || "ไม่ระบุ",
+  parentPhone: s.parentPhone || "ไม่ระบุ",
+  vision: s.vision || "ไม่ระบุ",
+  dental: s.dental || "ไม่ระบุ",
+  academic: {
+    gpa: 0,
+    attendanceRate: 100,
+    attendance: 100,
+    participation: 0,
+    assignments: 0
+  },
+  behavior: {
+    score: 100,
+    merits: 0,
+    demerits: 0,
+    notes: "ไม่มีข้อมูล",
+    achievements: [] as string[]
+  },
+  pastoralCare: [] as any[],
+  health: {
+    height: s.height ? parseFloat(s.height.toString()) : 0,
+    weight: s.weight ? parseFloat(s.weight.toString()) : 0,
+    bmi: 0,
+    vision: s.vision || "ไม่ระบุ",
+    dental: s.dental || "ไม่ระบุ"
+  }
+});
+
+export function Student360({
+  initialStudent,
+  students: propStudents,
+  currentTeacher,
+  customLogo,
+  systemAcademicYear = "2568",
+  systemSemester = "1",
+}: Student360Props) {
   const [searchTerm, setSearchTerm] = useState("");
-  
-  // Extend MOCK_STUDENTS with initialStudent if it exists and is not in MOCK_STUDENTS
-    const extendedStudents = React.useMemo(() => {
-    const list = [...MOCK_STUDENTS] as any[];
+  const [fetchedStudents, setFetchedStudents] = useState<Student[]>([]);
+
+  React.useEffect(() => {
+    if (propStudents && propStudents.length > 0) return;
+    if (!auth?.currentUser) return;
+    let active = true;
+    getDocs(collection(db, 'students'))
+      .then((snap) => {
+        if (!active) return;
+        setFetchedStudents(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Student)));
+      })
+      .catch((err) => console.warn('Could not fetch students for Student360:', err));
+    return () => {
+      active = false;
+    };
+  }, [propStudents]);
+
+  const extendedStudents = React.useMemo(() => {
+    const sourceStudents =
+      propStudents && propStudents.length > 0 ? propStudents : fetchedStudents;
+
+    const list: any[] = sourceStudents.map(mapRealStudentTo360);
+
     if (initialStudent) {
-      const existingIdx = list.findIndex(s => s.id === initialStudent.id || s.studentId === initialStudent.studentId);
-      const mapped = {
-        id: initialStudent.id,
-        studentId: initialStudent.studentId,
-        firstName: initialStudent.firstName,
-        lastName: initialStudent.lastName,
-        nickname: initialStudent.nickname || '',
-        photoURL: initialStudent.photoURL || '',
-        grade: initialStudent.gradeLevel,
-        dob: initialStudent.dob || "ไม่ระบุ",
-        bloodType: initialStudent.bloodGroup || "ไม่ระบุ",
-        allergies: [initialStudent.allergicFood, initialStudent.allergicMedicine].filter(Boolean).join(', ') || "ไม่มี",
-        allergicFood: initialStudent.allergicFood || "ไม่มี",
-        allergicMedicine: initialStudent.allergicMedicine || "ไม่มี",
-        congenitalDisease: initialStudent.congenitalDisease || "ไม่มี",
-        medicalInfo: initialStudent.medicalInfo || "ไม่มี",
-        fatherName: initialStudent.fatherName || [initialStudent.fatherFirstName, initialStudent.fatherLastName].filter(Boolean).join(' ') || "ไม่ระบุ",
-        motherName: initialStudent.motherName || [initialStudent.motherFirstName, initialStudent.motherLastName].filter(Boolean).join(' ') || "ไม่ระบุ",
-        fatherPhone: initialStudent.fatherPhone || "ไม่ระบุ",
-        motherPhone: initialStudent.motherPhone || "ไม่ระบุ",
-        parentPhone: initialStudent.parentPhone || "ไม่ระบุ",
-        academic: {
-          gpa: 0,
-          attendance: 100,
-          participation: 0,
-          assignments: 0
-        },
-        behavior: {
-          score: 100,
-          merits: 0,
-          demerits: 0,
-          notes: "ไม่มีข้อมูล",
-          achievements: []
-        },
-        pastoralCare: [],
-        health: {
-          height: initialStudent.height ? parseFloat(initialStudent.height.toString()) : 0,
-          weight: initialStudent.weight ? parseFloat(initialStudent.weight.toString()) : 0,
-          bmi: 0,
-          vision: initialStudent.vision || "ไม่ระบุ",
-          dental: initialStudent.dental || "ไม่ระบุ"
-        }
-      };
+      const mapped = mapRealStudentTo360(initialStudent);
+      const existingIdx = list.findIndex(
+        (s) => s.id === initialStudent.id || (initialStudent.studentId && s.studentId === initialStudent.studentId)
+      );
       if (existingIdx >= 0) {
         list[existingIdx] = { ...list[existingIdx], ...mapped };
       } else {
-        list.push(mapped);
+        list.unshift(mapped);
       }
     }
-    return list;
-  }, [initialStudent]);
 
-  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(initialStudent ? initialStudent.id : "S-001");
+    if (list.length === 0) {
+      return [...MOCK_STUDENTS] as any[];
+    }
+
+    return list;
+  }, [propStudents, fetchedStudents, initialStudent]);
+
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(
+    initialStudent ? initialStudent.id : null
+  );
+
+  React.useEffect(() => {
+    if (initialStudent?.id) {
+      setSelectedStudentId(initialStudent.id);
+    } else if (
+      extendedStudents.length > 0 &&
+      (!selectedStudentId || !extendedStudents.some((s) => s.id === selectedStudentId))
+    ) {
+      setSelectedStudentId(extendedStudents[0].id);
+    }
+  }, [initialStudent?.id, extendedStudents, selectedStudentId]);
+
   const [assessments, setAssessments] = React.useState<StudentAssessment[]>([]);
   const [kAssessments, setKAssessments] = React.useState<KindergartenAssessment[]>([]);
   const [subjectScores, setSubjectScores] = React.useState<SubjectScore[]>([]);
@@ -239,15 +301,20 @@ export function Student360({ initialStudent }: { initialStudent?: Student | null
     };
     fetchAssessments();
   }, [selectedStudentId]);
-  const [activeTab, setActiveTab] = useState<"academic" | "health" | "behavior" | "pastoral">("academic");
+  const [activeTab, setActiveTab] = useState<"academic" | "health" | "behavior" | "pastoral" | "portfolio">("academic");
   const [showExportMenu, setShowExportMenu] = useState(false);
 
-  const filteredStudents = extendedStudents.filter(s => 
-    s.firstName.includes(searchTerm) || 
-    s.lastName.includes(searchTerm) || 
-    s.studentId.includes(searchTerm) ||
-    s.nickname.includes(searchTerm)
-  );
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const filteredStudents = extendedStudents.filter(s => {
+    if (!normalizedSearch) return true;
+    return (
+      (s.firstName || '').toLowerCase().includes(normalizedSearch) ||
+      (s.lastName || '').toLowerCase().includes(normalizedSearch) ||
+      (s.studentId || '').toLowerCase().includes(normalizedSearch) ||
+      (s.nickname || '').toLowerCase().includes(normalizedSearch) ||
+      (s.grade || '').toLowerCase().includes(normalizedSearch)
+    );
+  });
 
   const student = extendedStudents.find(s => s.id === selectedStudentId);
 
@@ -540,6 +607,14 @@ export function Student360({ initialStudent }: { initialStudent?: Student | null
                   }`}
                 >
                   <Home className="w-4 h-4" /> การดูแลช่วยเหลือ
+                </button>
+                <button
+                  onClick={() => setActiveTab('portfolio')}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold whitespace-nowrap transition-all ${
+                    activeTab === 'portfolio' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4" /> Portfolio ผลงาน
                 </button>
               </div>
 
@@ -972,6 +1047,30 @@ export function Student360({ initialStudent }: { initialStudent?: Student | null
                       )}
                     </div>
                   </div>
+                )}
+
+                {/* Student Portfolio Tab */}
+                {activeTab === 'portfolio' && (
+                  <StudentPortfolioTab
+                    student={{
+                      id: student.id,
+                      studentId: student.studentId,
+                      firstName: student.firstName,
+                      lastName: student.lastName,
+                      nickname: student.nickname,
+                      photoURL: student.photoURL,
+                      grade: student.grade,
+                      dob: student.dob,
+                      bloodType: student.bloodType,
+                      fatherName: student.fatherName,
+                      motherName: student.motherName,
+                      parentPhone: student.parentPhone,
+                    }}
+                    currentTeacher={currentTeacher}
+                    customLogo={customLogo}
+                    systemAcademicYear={systemAcademicYear}
+                    systemSemester={systemSemester}
+                  />
                 )}
 
               </div>

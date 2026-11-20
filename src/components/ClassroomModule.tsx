@@ -20,7 +20,7 @@ import {
   Clock,
   GraduationCap,
   CalendarCheck,
-  Wrench, AlertCircle,
+  Wrench, AlertCircle, Lock,
   AlertTriangle, HeartPulse, X, TrendingUp, TrendingDown, Minus, FileJson,
 } from "lucide-react";
 import { StudentDetailModal } from "./StudentDetailModal";
@@ -60,6 +60,7 @@ interface ClassroomModuleProps {
   systemAcademicYear?: string;
   systemSemester?: string;
   teachers?: Teacher[];
+  customLogo?: string | null;
   initialTab?: 'students' | 'student360' | 'attendance' | 'assessments' | 'special-care';
   initialGrade?: string;
   initialSubject?: string;
@@ -70,6 +71,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
   systemAcademicYear = "2567",
   systemSemester = "1",
   teachers = [],
+  customLogo,
   initialTab,
   initialGrade,
   initialSubject,
@@ -153,9 +155,10 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
 
 
 
-  const isStudentManager = currentTeacher?.role && ['admin', 'academic', 'deputy', 'discipline', 'staff'].includes(currentTeacher.role);
-  const canPromote = currentTeacher?.role && ['admin', 'academic', 'deputy'].includes(currentTeacher.role);
-  const canDeleteStudent = currentTeacher?.role === 'admin';
+  const isSpecialTeacher = currentTeacher?.role === 'special_teacher';
+  const isStudentManager = !isSpecialTeacher && currentTeacher?.role && ['admin', 'academic', 'deputy', 'discipline', 'staff'].includes(currentTeacher.role);
+  const canPromote = !isSpecialTeacher && currentTeacher?.role && ['admin', 'academic', 'deputy'].includes(currentTeacher.role);
+  const canDeleteStudent = !isSpecialTeacher && currentTeacher?.role === 'admin';
 
   useEffect(() => {
     // Fetch students from Firestore
@@ -350,6 +353,9 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
     studentData: Omit<Student, "id">,
     id?: string,
   ) => {
+    if (isSpecialTeacher || !isStudentManager) {
+      return;
+    }
     if (!studentData.studentId || studentData.studentId.trim() === '') {
       window.alert('กรุณาระบุรหัสนักเรียน ข้อมูลนี้ไม่สามารถเว้นว่างได้');
       return;
@@ -389,7 +395,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
   };
 
   const confirmDeleteStudent = async () => {
-    if (!studentToDelete) return;
+    if (!studentToDelete || isSpecialTeacher || !canDeleteStudent) return;
     try {
       // ทำการสำรองข้อมูล (Soft Backup) ไปที่ collection deleted_students ก่อนลบจริง
       const studentToBackup = students.find(s => s.id === studentToDelete.id);
@@ -409,6 +415,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
   };
 
   const handleDeleteAllStudents = async () => {
+    if (isSpecialTeacher || !canDeleteStudent) return;
     try {
       setIsDeletingAll(true);
       const studentsToDelete = students.filter(s => s.gradeLevel === selectedGrade);
@@ -441,8 +448,8 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
       const studentId = assessmentToDelete.studentId;
       await deleteDoc(doc(db, "assessments", assessmentToDelete.id));
       
-      // Update student's weight and height when assessment is deleted
-      if (studentId) {
+      // Update student's weight and height when assessment is deleted (skip for special_teacher who has read-only access to students)
+      if (studentId && !isSpecialTeacher) {
         try {
           // Find the latest assessment for this student that is NOT the one being deleted
           const remainingAssessments = allAssessments.filter(a => a.studentId === studentId && a.id !== assessmentToDelete.id && a.weight !== undefined && a.height !== undefined);
@@ -479,9 +486,9 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
         ? currentTeacher.displayName || currentTeacher.thaiName
         : "ผู้ใช้งาน";
         
-      // Also update student weight/height if changed
+      // Also update student weight/height if changed (skip for special_teacher who cannot edit student profiles)
       const currentStudent = students.find(s => s.id === assessment.studentId);
-      if (currentStudent && (newWeight !== currentStudent.weight || newHeight !== currentStudent.height)) {
+      if (!isSpecialTeacher && currentStudent && (newWeight !== currentStudent.weight || newHeight !== currentStudent.height)) {
         try {
           await updateDoc(doc(db, "students", currentStudent.id), {
             ...(newWeight !== undefined ? { weight: newWeight } : {}),
@@ -805,7 +812,14 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
           
           {activeTab === "student360" && (
             <div className="p-4 sm:p-6">
-              <Student360 initialStudent={selectedStudent360} />
+              <Student360
+                initialStudent={selectedStudent360}
+                students={students}
+                currentTeacher={currentTeacher}
+                customLogo={customLogo}
+                systemAcademicYear={systemAcademicYear}
+                systemSemester={systemSemester}
+              />
             </div>
           )}
 {activeTab === "students" && (
@@ -882,6 +896,15 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
                   </button>
                 </div>
               </div>
+
+              {isSpecialTeacher && (
+                <div className="mb-4 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-teal-50/80 border border-teal-200 text-teal-800 text-xs font-semibold">
+                  <Lock className="h-4 w-4 text-teal-600 shrink-0" />
+                  <span>
+                    สิทธิ์ผู้ใช้งานระดับ <strong>ครูพิเศษ</strong>: สามารถดูรายชื่อและข้อมูลเบื้องต้นของนักเรียนได้เท่านั้น (สงวนสิทธิ์การเพิ่ม แก้ไข หรือลบข้อมูลนักเรียน)
+                  </span>
+                </div>
+              )}
 
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full md:w-auto">
@@ -1914,7 +1937,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
         )}
 
         {/* Batch Promotion Modal */}
-        {showBatchPromotion && (
+        {showBatchPromotion && canPromote && !isSpecialTeacher && (
           <BatchPromotionModal
             students={studentsInGrade}
             currentGrade={selectedGrade}
@@ -1925,7 +1948,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
         )}
 
         {/* Assign Section Modal */}
-        {showAssignSection && (
+        {showAssignSection && isStudentManager && !isSpecialTeacher && (
           <AssignSectionModal
             students={studentsInGrade}
             currentGrade={selectedGrade}
@@ -1935,7 +1958,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
         )}
 
         {/* Import Modal */}
-        {showImport && (
+        {showImport && isStudentManager && !isSpecialTeacher && (
           <ImportStudentData
             selectedGrade={selectedGrade}
             onClose={() => setShowImport(false)}
@@ -1947,7 +1970,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
         )}
 
         {/* Student Add/Edit Modal */}
-        {showStudentModal && (
+        {showStudentModal && isStudentManager && !isSpecialTeacher && (
           <StudentModal
             student={editingStudent}
             selectedGrade={selectedGrade}

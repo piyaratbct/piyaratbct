@@ -20,7 +20,7 @@ export interface Teacher {
   displayName: string;
   photoURL?: string; // profile picture from Firebase Storage
   password?: string;
-  role?: 'teacher' | 'academic' | 'deputy' | 'admin' | 'discipline' | 'staff';
+  role?: 'teacher' | 'special_teacher' | 'academic' | 'deputy' | 'admin' | 'discipline' | 'staff';
   hasSeeded?: boolean;
   lastActiveAt?: string;
   homeroomClass?: string;
@@ -895,3 +895,72 @@ export const sortSubjects = (a: any, b: any): number => {
 
   return nameA.localeCompare(nameB);
 };
+
+// ==========================================
+// Student Portfolio & School Template Types
+// ==========================================
+
+export type PortfolioThemeColor = 'navy' | 'emerald' | 'indigo' | 'crimson' | 'amber';
+
+export type PortfolioCoverStyle = 'classic' | 'modern';
+
+export type PortfolioSectionType =
+  | 'cover_profile'
+  | 'work_gallery'
+  | 'activities_awards'
+  | 'custom_notes';
+
+export interface PortfolioSectionConfig {
+  id: string;
+  titleTh: string;
+  titleEn: string;
+  description: string;
+  type: PortfolioSectionType;
+  order: number;
+  enabled: boolean;
+  isDefault?: boolean;
+}
+
+export interface SchoolPortfolioTemplate {
+  id?: string;
+  schoolNameTh: string;
+  schoolNameEn: string;
+  coverTitleTh: string;
+  coverTitleEn: string;
+  motto: string;
+  themeColor: PortfolioThemeColor;
+  coverStyle: PortfolioCoverStyle;
+  showSchoolEmblem: boolean;
+  customEmblemUrl?: string;
+  footerNote: string;
+  sections: PortfolioSectionConfig[];
+  updatedAt?: string;
+  updatedByName?: string;
+}
+
+export interface PortfolioImageItem {
+  url: string;
+  caption?: string;
+  storagePath?: string;
+}
+
+export interface StudentPortfolioEntry {
+  id: string;
+  studentId: string;
+  sectionId: string;
+  academicYear: string;
+  semester: string;
+  title: string;
+  description: string;
+  subjectOrCategory?: string;
+  achievementLevel?: string;
+  activityDate?: string; // YYYY-MM-DD
+  images: PortfolioImageItem[];
+  isFeatured?: boolean;
+  createdById: string;
+  createdByName: string;
+  createdByRole: Teacher['role'] | string;
+  createdAt: string;
+  updatedAt: string;
+}
+

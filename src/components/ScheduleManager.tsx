@@ -24,7 +24,7 @@ export function ScheduleManager({ systemSemester, systemAcademicYear, currentTea
   const [overviewDay, setOverviewDay] = useState<number>(1);
   const [selectedGrade, setSelectedGrade] = useState<string>(GRADE_LEVELS[0]);
   
-  const isReadOnly = currentTeacher.role === 'teacher';
+  const isReadOnly = currentTeacher.role === 'teacher' || currentTeacher.role === 'special_teacher';
   const daysOfWeek = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 
   useEffect(() => {
