@@ -45,6 +45,7 @@ export const StudentRosterPrintTemplate: React.FC<StudentRosterPrintTemplateProp
   const [layout, setLayout] = useState<'portrait' | 'landscape'>('portrait');
   const [signatureCount, setSignatureCount] = useState<number>(homeroomTeachers?.length >= 2 ? 2 : 1);
   const [genderFilter, setGenderFilter] = useState<'all' | 'male' | 'female'>('all');
+  const [includeNationalId, setIncludeNationalId] = useState(false);
 
   // Filter & sort active students by number
   const allActiveStudents = students
@@ -314,6 +315,25 @@ export const StudentRosterPrintTemplate: React.FC<StudentRosterPrintTemplateProp
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-600">ข้อมูลเพิ่มเติมในตาราง:</span>
+              <label
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-md font-bold cursor-pointer select-none transition-all border ${
+                  includeNationalId
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-300 shadow-xs'
+                    : 'bg-slate-100 text-slate-700 border-transparent hover:bg-slate-200'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={includeNationalId}
+                  onChange={(e) => setIncludeNationalId(e.target.checked)}
+                  className="rounded text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                />
+                <span>แสดงเลขประจำตัวประชาชน</span>
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold text-slate-600">จุดลงลายมือชื่อครูประจำชั้น:</span>
               <button
                 type="button"
@@ -375,6 +395,11 @@ export const StudentRosterPrintTemplate: React.FC<StudentRosterPrintTemplateProp
                   <th className="border border-black py-1.5 px-2 text-center w-24 font-bold">
                     เลขประจำตัว
                   </th>
+                  {includeNationalId && (
+                    <th className={`border border-black py-1.5 px-2 text-center font-bold whitespace-nowrap ${rosterType === 'attendance_monthly' ? 'w-28 text-[10px]' : 'w-32'}`}>
+                      เลขประจำตัวประชาชน
+                    </th>
+                  )}
                   <th className="border border-black py-1.5 px-3 text-left font-bold min-w-[150px]">
                     ชื่อ - นามสกุล
                   </th>
@@ -501,6 +526,11 @@ export const StudentRosterPrintTemplate: React.FC<StudentRosterPrintTemplateProp
                       <td className="border border-black py-1 px-2 text-center">
                         {student.studentId || '-'}
                       </td>
+                      {includeNationalId && (
+                        <td className={`border border-black py-1 px-2 text-center font-mono tabular-nums whitespace-nowrap ${rosterType === 'attendance_monthly' ? 'text-[10px]' : ''}`}>
+                          {student.nationalId || '-'}
+                        </td>
+                      )}
                       <td className="border border-black py-1 px-3 whitespace-nowrap font-medium">
                         {student.firstName} {student.lastName}
                         {student.nickname && <span className="text-[10px] text-slate-500 ml-1">({student.nickname})</span>}
