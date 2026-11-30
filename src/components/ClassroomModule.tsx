@@ -64,6 +64,7 @@ interface ClassroomModuleProps {
   initialTab?: 'students' | 'student360' | 'attendance' | 'assessments' | 'special-care';
   initialGrade?: string;
   initialSubject?: string;
+  initialDate?: string;
 }
 
 export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
@@ -75,6 +76,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
   initialTab,
   initialGrade,
   initialSubject,
+  initialDate,
 }) => {
   const [activeTab, setActiveTab] = useState<"students" | "student360" | "attendance" | "assessments" | "special-care">(
     initialTab || "students",
@@ -87,6 +89,10 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
 
   const defaultGrade = initialGrade || currentTeacher?.homeroomClass || currentTeacher?.coHomeroomClass || GRADE_LEVELS[0];
   const [selectedGrade, setSelectedGrade] = useState<string>(defaultGrade);
+
+  useEffect(() => {
+    if (initialGrade) setSelectedGrade(initialGrade);
+  }, [initialGrade]);
     const [students, setStudents] = useState<Student[]>([]);
   
   const uniqueGrades = React.useMemo(() => {
@@ -1122,6 +1128,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
                 teacherName={currentTeacher.thaiName || currentTeacher.displayName || 'Unknown Teacher'}
                 semester={systemSemester}
                 academicYear={systemAcademicYear}
+                initialDate={initialDate}
               />
             </div>
           )}

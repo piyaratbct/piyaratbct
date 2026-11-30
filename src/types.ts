@@ -2,9 +2,11 @@
 export interface AppNotification {
   id: string;
   userId: string;
-  type: 'co_teacher_invite' | 'plan_approved' | 'plan_rejected' | 'system' | string;
+  type: 'co_teacher_invite' | 'plan_approved' | 'plan_rejected' | 'daily_attendance_reminder' | 'system' | string;
   message: string;
   link?: string;
+  gradeLevel?: string;
+  date?: string;
   read: boolean;
   createdAt: string;
 }
@@ -804,6 +806,20 @@ export interface CharacterAssessment {
   t7: number;
   t8: number;
   updatedAt?: string;
+}
+
+export interface CompetencyAssessment {
+  id?: string;
+  studentId: string;
+  academicYear: string;
+  semester: string;
+  c1: number; // 1. ความสามารถในการสื่อสาร (0-3)
+  c2: number; // 2. ความสามารถในการคิด (0-3)
+  c3: number; // 3. ความสามารถในการแก้ปัญหา (0-3)
+  c4: number; // 4. ความสามารถในการใช้ทักษะชีวิต (0-3)
+  c5: number; // 5. ความสามารถในการใช้เทคโนโลยี (0-3)
+  updatedAt?: string;
+  updatedByName?: string;
 }
 
 export interface StudentBadge {

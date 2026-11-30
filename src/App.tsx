@@ -3,12 +3,21 @@ import { AvatarUpload } from "./components/AvatarUpload";
 import { compressImageFile } from "./lib/imageUtils";
 import React, { useState, useEffect } from "react";
 import {
-Teacher, LessonRecord, LessonPlan, SUBJECTS, Student, AppNotification } from "./types";
+Teacher, LessonRecord, LessonPlan, SUBJECTS, Student, AppNotification, AttendanceSession } from "./types";
+import {
+  computeDailyAttendanceCompleteness,
+  computeRetroactiveAttendanceAudit,
+  formatThaiShortDate,
+  getBangkokTodayDate,
+  getSchoolDatesInRange,
+  shiftDateStr,
+} from "./lib/dailyAttendanceUtils";
 import { MOCK_RECORDS, DEFAULT_TEACHER } from "./data";
 import { AuthView } from "./components/AuthView";
 import { DashboardStats } from "./components/DashboardStats";
 import { TeacherSubjectsDashboard } from "./components/TeacherSubjectsDashboard";
 import { TodayAttendanceWidget } from "./components/TodayAttendanceWidget";
+import { RetroactiveAttendanceAuditModal } from "./components/RetroactiveAttendanceAuditModal";
 import { StudentStatsModal } from "./components/StudentStatsModal";
 import { TeacherListModal } from "./components/TeacherListModal";
 import { LessonLogList } from "./components/LessonLogList";
@@ -79,6 +88,7 @@ import {
   UserPlus,
   Medal,
   AlertCircle,
+  AlertTriangle,
   UserMinus
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
@@ -93,6 +103,7 @@ import {
   or,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -213,6 +224,15 @@ export default function App() {
   const [showTeacherListModal, setShowTeacherListModal] = useState<boolean>(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [showNotifications, setShowNotifications] = useState<boolean>(false);
+  const [todayAttendanceSessions, setTodayAttendanceSessions] = useState<AttendanceSession[]>([]);
+  const [todayAttendanceLoaded, setTodayAttendanceLoaded] = useState<boolean>(false);
+  const [retroAttendanceSessions, setRetroAttendanceSessions] = useState<AttendanceSession[]>([]);
+  const [retroAttendanceLoaded, setRetroAttendanceLoaded] = useState<boolean>(false);
+  const [schoolHolidays, setSchoolHolidays] = useState<Array<{ date: string; name?: string }>>([]);
+  const [schoolTermStartDate, setSchoolTermStartDate] = useState<string>("");
+  const [schoolTermEndDate, setSchoolTermEndDate] = useState<string>("");
+  const [dismissedDailyStatsBanner, setDismissedDailyStatsBanner] = useState<boolean>(false);
+  const [showRetroactiveAuditModal, setShowRetroactiveAuditModal] = useState<boolean>(false);
   const [selectedHubSubject, setSelectedHubSubject] = useState<{subjectName: string, gradeLevel: string} | null>(null);
   const [activeModule, setActiveModule] = useState<
     "home" | "teaching" | "classroom" | "academic" | "analytics" | "admin" | "discipline" | "admission" | "sar"
@@ -228,6 +248,7 @@ export default function App() {
   const [classroomInitialTab, setClassroomInitialTab] = useState<'students' | 'student360' | 'attendance' | 'assessments' | 'special-care' | undefined>(undefined);
   const [classroomInitialGrade, setClassroomInitialGrade] = useState<string | undefined>(undefined);
   const [classroomInitialSubject, setClassroomInitialSubject] = useState<string | undefined>(undefined);
+  const [classroomInitialDate, setClassroomInitialDate] = useState<string | undefined>(undefined);
 
   const [activeTab, setActiveTab] = useState<
     "dashboard" | "plan-list" | "pbl-plan-form" | "pbl-log-form"
@@ -396,6 +417,12 @@ export default function App() {
               }
               if (data && data.systemSemester) {
                 setSystemSemester(data.systemSemester);
+              }
+              if (data && data.termStartDate) {
+                setSchoolTermStartDate(data.termStartDate);
+              }
+              if (data && data.termEndDate) {
+                setSchoolTermEndDate(data.termEndDate);
               }
             }
           },
@@ -701,6 +728,204 @@ export default function App() {
       unsubNotifications();
     };
   }, [currentTeacher?.id, currentTeacher?.role]);
+
+  // Real-time subscription for today's daily attendance sessions & school holidays
+  useEffect(() => {
+    if (!currentTeacher || !db || currentTeacher.id?.startsWith("offline-")) {
+      setTodayAttendanceLoaded(false);
+      return;
+    }
+
+    const todayStr = getBangkokTodayDate();
+    const unsubToday = onSnapshot(
+      query(collection(db, "attendanceSessions"), where("date", "==", todayStr)),
+      (snapshot) => {
+        const fetched = snapshot.docs.map(
+          (docSnap) => ({ id: docSnap.id, ...docSnap.data() } as AttendanceSession)
+        );
+        setTodayAttendanceSessions(fetched);
+        setTodayAttendanceLoaded(true);
+      },
+      (err) => {
+        console.warn("Could not listen to today's attendance sessions:", err);
+        setTodayAttendanceLoaded(true);
+      }
+    );
+
+    let unsubHolidays = () => {};
+    if (systemAcademicYear && systemSemester) {
+      unsubHolidays = onSnapshot(
+        doc(db, "schoolCalendar", `${systemAcademicYear}_${systemSemester}`),
+        (docSnap) => {
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            setSchoolHolidays(Array.isArray(data.holidays) ? data.holidays : []);
+          } else {
+            setSchoolHolidays([]);
+          }
+        },
+        () => {}
+      );
+    }
+
+    return () => {
+      unsubToday();
+      unsubHolidays();
+    };
+  }, [currentTeacher?.id, systemAcademicYear, systemSemester]);
+
+  // Automatic background scan for past school days (last 14 calendar days -> 7 school days)
+  useEffect(() => {
+    if (!currentTeacher || !db || currentTeacher.id?.startsWith("offline-")) {
+      setRetroAttendanceLoaded(false);
+      return;
+    }
+
+    let cancelled = false;
+    const fetchRecentRetro = async () => {
+      try {
+        const todayStr = getBangkokTodayDate();
+        const lookbackStart = shiftDateStr(todayStr, -14);
+        const q = query(
+          collection(db, "attendanceSessions"),
+          where("date", ">=", lookbackStart),
+          where("date", "<", todayStr)
+        );
+        const snap = await getDocs(q);
+        if (cancelled) return;
+        const fetched = snap.docs.map(
+          (docSnap) => ({ id: docSnap.id, ...docSnap.data() } as AttendanceSession)
+        );
+        setRetroAttendanceSessions(fetched);
+        setRetroAttendanceLoaded(true);
+      } catch (err) {
+        console.warn("Could not run automatic retroactive attendance scan:", err);
+        if (!cancelled) setRetroAttendanceLoaded(true);
+      }
+    };
+
+    fetchRecentRetro();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentTeacher?.id, activeModule, showRetroactiveAuditModal]);
+
+  const dailyAttendanceCompleteness = React.useMemo(() => {
+    const todayStr = getBangkokTodayDate();
+    return computeDailyAttendanceCompleteness({
+      date: todayStr,
+      students,
+      sessions: todayAttendanceSessions,
+      teachers,
+      holidays: schoolHolidays,
+    });
+  }, [students, todayAttendanceSessions, teachers, schoolHolidays]);
+
+  const retroactiveAttendanceAudit = React.useMemo(() => {
+    if (!retroAttendanceLoaded) return null;
+    const todayStr = getBangkokTodayDate();
+    const yesterdayStr = shiftDateStr(todayStr, -1);
+    const startStr = shiftDateStr(todayStr, -14);
+    const schoolDates = getSchoolDatesInRange({
+      startDate: startStr,
+      endDate: yesterdayStr,
+      holidays: schoolHolidays,
+      termStartDate: schoolTermStartDate || undefined,
+      termEndDate: schoolTermEndDate || undefined,
+      maxDays: 7,
+    });
+    return computeRetroactiveAttendanceAudit({
+      dates: schoolDates,
+      students,
+      sessions: retroAttendanceSessions,
+      teachers,
+      holidays: schoolHolidays,
+    });
+  }, [
+    retroAttendanceLoaded,
+    students,
+    retroAttendanceSessions,
+    teachers,
+    schoolHolidays,
+    schoolTermStartDate,
+    schoolTermEndDate,
+  ]);
+
+  const myIncompleteHomerooms = React.useMemo(() => {
+    if (!currentTeacher) return [];
+    const myGrades = [currentTeacher.homeroomClass, currentTeacher.coHomeroomClass].filter(Boolean);
+    if (myGrades.length === 0) return [];
+    return dailyAttendanceCompleteness.incompleteGrades.filter((g) =>
+      myGrades.includes(g.gradeLevel)
+    );
+  }, [currentTeacher, dailyAttendanceCompleteness.incompleteGrades]);
+
+  const isDailyStatsIncompleteAlertActive =
+    todayAttendanceLoaded &&
+    dailyAttendanceCompleteness.isSchoolDay &&
+    dailyAttendanceCompleteness.totalActiveGrades > 0 &&
+    dailyAttendanceCompleteness.incompleteGrades.length > 0;
+
+  const isRetroIncompleteAlertActive = Boolean(
+    retroactiveAttendanceAudit && retroactiveAttendanceAudit.incompleteDays.length > 0
+  );
+
+  const isOversightRole = Boolean(
+    currentTeacher &&
+      ["admin", "deputy", "academic", "discipline", "staff"].includes(currentTeacher.role || "")
+  );
+
+  const shouldShowTopDailyStatsBar =
+    !dismissedDailyStatsBanner &&
+    isDailyStatsIncompleteAlertActive &&
+    (myIncompleteHomerooms.length > 0 || isOversightRole);
+
+  const unreadNotificationsCount = React.useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
+  const handleNavigateToDailyAttendance = (gradeLevel: string, date?: string) => {
+    setShowNotifications(false);
+    setShowRetroactiveAuditModal(false);
+    setClassroomInitialTab("attendance");
+    setClassroomInitialGrade(gradeLevel);
+    setClassroomInitialDate(date || getBangkokTodayDate());
+    setActiveModule("classroom");
+  };
+
+  const handleNotificationClick = async (notif: AppNotification) => {
+    try {
+      if (!notif.read && db) {
+        await updateDoc(doc(db, "notifications", notif.id), { read: true });
+      }
+    } catch (e) {
+      console.warn("Failed to mark notification as read:", e);
+    }
+    if (notif.type === "daily_attendance_reminder" && notif.gradeLevel) {
+      handleNavigateToDailyAttendance(notif.gradeLevel, notif.date);
+    } else if (notif.type === "co_teacher_invite") {
+      setShowNotifications(false);
+      setActiveTab("plan-list");
+      setActiveModule("teaching");
+    } else {
+      setShowNotifications(false);
+    }
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    const unread = notifications.filter((n) => !n.read);
+    if (unread.length === 0 || !db) return;
+    try {
+      const batch = writeBatch(db);
+      unread.forEach((n) => {
+        batch.update(doc(db, "notifications", n.id), { read: true });
+      });
+      await batch.commit();
+    } catch (e) {
+      console.warn("Failed to mark all notifications as read:", e);
+    }
+  };
 
   const initProfileStates = (t: Teacher) => {
     setPThaiName(t.thaiName || "");
@@ -1621,12 +1846,255 @@ export default function App() {
             </div>
 
             {/* Profile Dropdown / Actions */}
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-2 sm:space-x-3">
               <OnlineUsersIndicator currentTeacher={currentTeacher} teachers={teachers} />
-              {/* User badge */}
-              
 
-          
+              {/* Global Notification Bell & Daily Stats Completeness Alert */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowNotifications((prev) => !prev)}
+                  className={`relative flex items-center justify-center h-9 w-9 rounded-full border transition-all ${
+                    isDailyStatsIncompleteAlertActive
+                      ? "bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-100"
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                  }`}
+                  title={
+                    isDailyStatsIncompleteAlertActive
+                      ? `แจ้งเตือนสถิติประจำวัน: ยังบันทึกไม่ครบ ${dailyAttendanceCompleteness.incompleteGrades.length} ห้อง`
+                      : "การแจ้งเตือน"
+                  }
+                >
+                  <Bell className="h-4 w-4" />
+                  {(unreadNotificationsCount > 0 || isDailyStatsIncompleteAlertActive || isRetroIncompleteAlertActive) && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
+                      {unreadNotificationsCount +
+                        (isDailyStatsIncompleteAlertActive ? 1 : 0) +
+                        (isRetroIncompleteAlertActive ? 1 : 0)}
+                    </span>
+                  )}
+                </button>
+
+                {showNotifications && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowNotifications(false)}
+                    />
+                    <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                      <div className="px-4 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Bell className="h-4 w-4 text-indigo-600" />
+                          <span className="text-sm font-black text-slate-800">ศูนย์แจ้งเตือนระบบ</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {unreadNotificationsCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleMarkAllNotificationsRead}
+                              className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800"
+                            >
+                              อ่านทั้งหมด
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setShowNotifications(false)}
+                            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="max-h-[70vh] overflow-y-auto divide-y divide-slate-100">
+                        {/* Daily Statistics Completeness Live Section */}
+                        {todayAttendanceLoaded && dailyAttendanceCompleteness.isSchoolDay && (
+                          <div className="p-3.5 bg-slate-50/50">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-[11px] font-black uppercase tracking-wide text-slate-500">
+                                สถิติประจำวันวันนี้
+                              </span>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  dailyAttendanceCompleteness.isComplete
+                                    ? "bg-emerald-100 text-emerald-700"
+                                    : "bg-amber-100 text-amber-800"
+                                }`}
+                              >
+                                {dailyAttendanceCompleteness.completeGrades.length}/
+                                {dailyAttendanceCompleteness.totalActiveGrades} ห้อง
+                              </span>
+                            </div>
+
+                            {dailyAttendanceCompleteness.isComplete ? (
+                              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
+                                <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />
+                                <span>บันทึกสถิติการมาเรียนครบทุกชั้นเรียนแล้ว</span>
+                              </div>
+                            ) : (
+                              <div className="space-y-2">
+                                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
+                                  <div className="font-black flex items-center gap-1.5 text-amber-900">
+                                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                                    <span>
+                                      บันทึกยังไม่ครบ {dailyAttendanceCompleteness.incompleteGrades.length} ห้อง
+                                      (ยังไม่เช็ก {dailyAttendanceCompleteness.uncheckedStudents} คน)
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+                                  {dailyAttendanceCompleteness.incompleteGrades.map((item) => (
+                                    <div
+                                      key={item.gradeLevel}
+                                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-white border border-slate-200/80"
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-xs font-bold text-slate-800 truncate">
+                                            {item.gradeLevel}
+                                          </span>
+                                          <span
+                                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                              item.status === "missing"
+                                                ? "bg-rose-50 text-rose-700"
+                                                : "bg-amber-50 text-amber-800"
+                                            }`}
+                                          >
+                                            {item.status === "missing"
+                                              ? "ยังไม่เช็ก"
+                                              : `${item.checkedStudents}/${item.totalStudents} คน`}
+                                          </span>
+                                        </div>
+                                        <p className="text-[10px] text-slate-500 truncate">
+                                          {item.homeroomTeacherNames}
+                                        </p>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleNavigateToDailyAttendance(item.gradeLevel)}
+                                        className="px-2 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold shrink-0"
+                                      >
+                                        เช็กชื่อ
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Retroactive Daily Statistics Automatic Check Section */}
+                        {retroactiveAttendanceAudit && retroactiveAttendanceAudit.dates.length > 0 && (
+                          <div className="p-3.5 bg-violet-50/40">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-[11px] font-black uppercase tracking-wide text-violet-700 flex items-center gap-1">
+                                <History className="h-3.5 w-3.5" />
+                                ตรวจสอบย้อนหลัง ({retroactiveAttendanceAudit.dates.length} วันเรียน)
+                              </span>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  retroactiveAttendanceAudit.incompleteDays.length === 0
+                                    ? "bg-emerald-100 text-emerald-700"
+                                    : "bg-rose-100 text-rose-700"
+                                }`}
+                              >
+                                {retroactiveAttendanceAudit.incompleteDays.length === 0
+                                  ? "ครบทุกวัน"
+                                  : `ค้าง ${retroactiveAttendanceAudit.incompleteDays.length} วัน`}
+                              </span>
+                            </div>
+
+                            {retroactiveAttendanceAudit.incompleteDays.length === 0 ? (
+                              <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
+                                <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />
+                                <span>ย้อนหลัง {retroactiveAttendanceAudit.dates.length} วันเรียน บันทึกครบทุกห้อง</span>
+                              </div>
+                            ) : (
+                              <div className="space-y-2">
+                                <div className="space-y-1">
+                                  {retroactiveAttendanceAudit.incompleteDays.slice(0, 3).map((d) => (
+                                    <div
+                                      key={`bell-retro-${d.date}`}
+                                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-violet-100 text-xs"
+                                    >
+                                      <span className="font-bold text-slate-700">
+                                        {formatThaiShortDate(d.date)}
+                                      </span>
+                                      <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
+                                        ขาด {d.incompleteGrades.length}/{d.totalActiveGrades} ห้อง
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowNotifications(false);
+                                    setShowRetroactiveAuditModal(true);
+                                  }}
+                                  className="w-full py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition-colors"
+                                >
+                                  เปิดตารางตรวจสอบย้อนหลังทั้งหมด
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Personal Firestore Notifications */}
+                        <div className="p-3.5">
+                          <span className="block text-[11px] font-black uppercase tracking-wide text-slate-500 mb-2">
+                            การแจ้งเตือนถึงคุณ ({unreadNotificationsCount} ใหม่)
+                          </span>
+                          {notifications.length === 0 ? (
+                            <p className="text-xs text-slate-400 text-center py-4">
+                              ยังไม่มีข้อความแจ้งเตือนเพิ่มเติม
+                            </p>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {notifications.slice(0, 12).map((notif) => (
+                                <button
+                                  key={notif.id}
+                                  type="button"
+                                  onClick={() => handleNotificationClick(notif)}
+                                  className={`w-full text-left p-2.5 rounded-xl border transition-colors ${
+                                    notif.read
+                                      ? "bg-white border-slate-100 text-slate-600 hover:bg-slate-50"
+                                      : "bg-indigo-50/70 border-indigo-200 text-slate-900 hover:bg-indigo-50"
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-2">
+                                    {!notif.read && (
+                                      <span className="h-2 w-2 rounded-full bg-indigo-500 mt-1.5 shrink-0" />
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-xs font-semibold leading-snug">
+                                        {notif.message}
+                                      </p>
+                                      <span className="text-[10px] text-slate-400 mt-1 block">
+                                        {new Date(notif.createdAt).toLocaleString("th-TH", {
+                                          day: "numeric",
+                                          month: "short",
+                                          hour: "2-digit",
+                                          minute: "2-digit",
+                                        })}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* User badge */}
               <button
                 onClick={() => setShowEPortfolioModal(true)}
                 className="hidden sm:flex items-center gap-1.5 bg-fuchsia-50 text-fuchsia-600 px-3 py-1.5 rounded-full border border-fuchsia-100 hover:bg-fuchsia-100 transition-colors"
@@ -1684,6 +2152,77 @@ export default function App() {
             >
               รับทราบ
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Global Daily Statistics Incomplete Alert Strip */}
+      {shouldShowTopDailyStatsBar && (
+        <div className="bg-gradient-to-r from-amber-50 via-orange-50/95 to-rose-50/90 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-950 print:hidden">
+          <div className="max-w-7xl mx-auto w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-start sm:items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+              <span className="font-semibold leading-snug">
+                {myIncompleteHomerooms.length > 0 ? (
+                  <>
+                    <strong className="font-black text-rose-800">แจ้งเตือนสถิติประจำวัน:</strong>{" "}
+                    ห้องประจำชั้นของคุณ ({myIncompleteHomerooms.map((r) => r.gradeLevel).join(", ")}) ยังบันทึกการเช็กชื่อวันนี้ไม่ครบถ้วน
+                    {isOversightRole && dailyAttendanceCompleteness.incompleteGrades.length > myIncompleteHomerooms.length
+                      ? ` (รวมทั้งโรงเรียนยังไม่ครบ ${dailyAttendanceCompleteness.incompleteGrades.length}/${dailyAttendanceCompleteness.totalActiveGrades} ห้อง)`
+                      : ""}
+                  </>
+                ) : (
+                  <>
+                    <strong className="font-black text-amber-950">แจ้งเตือนสถิติประจำวัน:</strong>{" "}
+                    วันนี้บันทึกการมาเรียนแล้ว {dailyAttendanceCompleteness.completeGrades.length}/
+                    {dailyAttendanceCompleteness.totalActiveGrades} ห้อง (ยังไม่ครบ{" "}
+                    <span className="text-rose-700 font-black">
+                      {dailyAttendanceCompleteness.incompleteGrades.length} ห้อง
+                    </span>{" "}
+                    • นักเรียนยังไม่เช็ก {dailyAttendanceCompleteness.uncheckedStudents} คน:{" "}
+                    {dailyAttendanceCompleteness.incompleteGrades
+                      .slice(0, 4)
+                      .map((g) => g.gradeLevel)
+                      .join(", ")}
+                    {dailyAttendanceCompleteness.incompleteGrades.length > 4
+                      ? ` และอีก ${dailyAttendanceCompleteness.incompleteGrades.length - 4} ห้อง`
+                      : ""}
+                    )
+                  </>
+                )}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  const targetGrade =
+                    myIncompleteHomerooms[0]?.gradeLevel ||
+                    dailyAttendanceCompleteness.incompleteGrades[0]?.gradeLevel;
+                  if (targetGrade) {
+                    handleNavigateToDailyAttendance(targetGrade);
+                  }
+                }}
+                className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition-colors shadow-2xs"
+              >
+                {myIncompleteHomerooms.length > 0 ? "ไปเช็กชื่อทันที" : "ไปหน้าเช็กชื่อ"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNotifications(true)}
+                className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px] transition-colors"
+              >
+                ดูรายชื่อห้อง
+              </button>
+              <button
+                type="button"
+                onClick={() => setDismissedDailyStatsBanner(true)}
+                className="text-amber-700 hover:text-amber-950 p-1 rounded-lg hover:bg-amber-200/60 transition"
+                title="ซ่อนแถบนี้ชั่วคราว"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1924,6 +2463,13 @@ export default function App() {
               currentTeacher={currentTeacher}
               semester={systemSemester}
               academicYear={systemAcademicYear}
+              todaySessions={todayAttendanceSessions}
+              holidays={schoolHolidays}
+              termStartDate={schoolTermStartDate}
+              termEndDate={schoolTermEndDate}
+              retroactiveAudit={retroactiveAttendanceAudit}
+              onOpenRetroactiveAudit={() => setShowRetroactiveAuditModal(true)}
+              onNavigateToAttendance={handleNavigateToDailyAttendance}
             />
             <DashboardStats records={records} currentTeacher={currentTeacher} teachers={teachers} systemSemester={systemSemester} systemAcademicYear={systemAcademicYear} />
             
@@ -2484,6 +3030,7 @@ export default function App() {
             initialTab={classroomInitialTab}
             initialGrade={classroomInitialGrade}
             initialSubject={classroomInitialSubject}
+            initialDate={classroomInitialDate}
           />
         ) : activeModule === "academic" ? (
           <div className="relative animate-in fade-in duration-300">
@@ -3155,6 +3702,22 @@ export default function App() {
           onViewStudent360={(student) => {
             setSelectedStudent360(student);
           }}
+        />
+      )}
+
+      {/* Automatic Retroactive Daily Attendance Audit Modal */}
+      {showRetroactiveAuditModal && (
+        <RetroactiveAttendanceAuditModal
+          students={students}
+          teachers={teachers}
+          currentTeacher={currentTeacher}
+          semester={systemSemester}
+          academicYear={systemAcademicYear}
+          holidays={schoolHolidays}
+          termStartDate={schoolTermStartDate}
+          termEndDate={schoolTermEndDate}
+          onClose={() => setShowRetroactiveAuditModal(false)}
+          onNavigateToAttendance={handleNavigateToDailyAttendance}
         />
       )}
 

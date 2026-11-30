@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { collection, query, onSnapshot, addDoc, getDocs, where, doc, setDoc, getDoc } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { Teacher, PDRecord, Student, KindergartenAssessment } from '../types';
+import { Teacher, PDRecord, Student, KindergartenAssessment, CompetencyAssessment } from '../types';
 import { ShieldCheck, GraduationCap, BookOpen, FileText, Bell, Search, AlertCircle, CheckCircle2, TrendingUp, Target, Award, Users, Activity, Layers, ClipboardList, PieChart, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface Props {
@@ -20,6 +20,7 @@ export function SARMonitoringDashboard({ teachers, students: allStudents, system
   const [lessonRecords, setLessonRecords] = useState<any[]>([]);
   const [kgAssessments, setKgAssessments] = useState<KindergartenAssessment[]>([]);
   const [studentAssessments, setStudentAssessments] = useState<any[]>([]);
+  const [competencyAssessments, setCompetencyAssessments] = useState<CompetencyAssessment[]>([]);
   
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'std1' | 'std2' | 'std3'>('overview');
@@ -119,6 +120,16 @@ export function SARMonitoringDashboard({ teachers, students: allStudents, system
         (err) => handleFirestoreError(err, OperationType.GET, "kindergartenAssessments")
       );
       unsubs.push(kgUnsub);
+
+      // 8. OBEC 5 Key Competencies Assessments
+      const compUnsub = onSnapshot(
+        query(collection(db, 'competencyAssessments')),
+        (snap) => {
+          setCompetencyAssessments(snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as CompetencyAssessment)));
+        },
+        (err) => handleFirestoreError(err, OperationType.GET, "competencyAssessments")
+      );
+      unsubs.push(compUnsub);
 
       setLoading(false);
     };
@@ -220,6 +231,20 @@ export function SARMonitoringDashboard({ teachers, students: allStudents, system
     return studentAssessments.filter(a => validStudentIds.has(a.studentId) && a.academicYear === systemAcademicYear);
   }, [studentAssessments, validStudentIds, systemAcademicYear]);
 
+  const fCompetencyAssessments = React.useMemo(() => {
+    // Keep the latest term record per student in the active academic year so semester 1 & 2 are never double-counted
+    const byStudent = new Map<string, CompetencyAssessment>();
+    competencyAssessments
+      .filter(a => validStudentIds.has(a.studentId) && a.academicYear === systemAcademicYear)
+      .forEach(a => {
+        const prev = byStudent.get(a.studentId);
+        if (!prev || String(a.semester) > String(prev.semester) || (a.semester === prev.semester && (a.updatedAt || '') > (prev.updatedAt || ''))) {
+          byStudent.set(a.studentId, a);
+        }
+      });
+    return byStudent;
+  }, [competencyAssessments, validStudentIds, systemAcademicYear]);
+
   // Compute Standard 1 for Basic Education dynamically
   const computedStd1Eval = React.useMemo(() => {
     const defaultVal = { c1_1_1: 0, c1_1_2: 0, c1_1_3: 0, c1_1_4: 0, c1_1_5: 0, c1_1_6: 0, c1_2_1: 0, c1_2_2: 0, c1_2_3: 0, c1_2_4: 0 };
@@ -227,28 +252,46 @@ export function SARMonitoringDashboard({ teachers, students: allStudents, system
     
     // Total students for percentage calculation
     const total = fStudents.length;
-    const calcPerc = (count: number) => Math.round((count / total) * 100);
+    const calcPerc = (count: number) => Math.min(100, Math.round((count / total) * 100));
 
-    // 1.1.1 อ่าน เขียน สื่อสาร: readingWriting >= 2 & comp1 >= 2
-    const c1_1_1 = fStudentAssessments.filter(a => a.readingWriting >= 2 && a.competencies?.comp1 >= 2).length;
-    // 1.1.2 คิดวิเคราะห์ วิจารณญาณ: comp2 >= 2 & comp3 >= 2
-    const c1_1_2 = fStudentAssessments.filter(a => a.competencies?.comp2 >= 2 && a.competencies?.comp3 >= 2).length;
+    // Legacy studentAssessments indexed by studentId (latest)
+    const legacyByStudent = new Map<string, any>();
+    fStudentAssessments.forEach(a => {
+      legacyByStudent.set(a.studentId, a);
+    });
+
+    // 1.1.1 อ่าน เขียน สื่อสาร: OBEC Competency c1 >= 2 OR legacy readingWriting >= 2 & comp1 >= 2
+    const c1_1_1 = fStudents.filter(s => {
+      const comp = fCompetencyAssessments.get(s.id);
+      if (comp) return comp.c1 >= 2;
+      const legacy = legacyByStudent.get(s.id);
+      return Boolean(legacy && legacy.readingWriting >= 2 && legacy.competencies?.comp1 >= 2);
+    }).length;
+
+    // 1.1.2 คิดวิเคราะห์ วิจารณญาณ: OBEC Competency c2 >= 2 & c3 >= 2 OR legacy comp2 >= 2 & comp3 >= 2
+    const c1_1_2 = fStudents.filter(s => {
+      const comp = fCompetencyAssessments.get(s.id);
+      if (comp) return comp.c2 >= 2 && comp.c3 >= 2;
+      const legacy = legacyByStudent.get(s.id);
+      return Boolean(legacy && legacy.competencies?.comp2 >= 2 && legacy.competencies?.comp3 >= 2);
+    }).length;
+
     // 1.1.3 นวัตกรรม: Lesson records having 'innovation-creation' tag
     let innovationPercentage = 0;
     if (fLessonRecords.length > 0) {
       const innovationLessons = fLessonRecords.filter(r => (r.sarTags || []).includes('innovation-creation')).length;
       innovationPercentage = Math.round((innovationLessons / fLessonRecords.length) * 100);
     }
-    // 1.1.4 ใช้เทคโนโลยี: comp5 >= 2
-    const c1_1_4 = fStudentAssessments.filter(a => a.competencies?.comp5 >= 2).length;
+
+    // 1.1.4 ใช้เทคโนโลยี: OBEC Competency c5 >= 2 OR legacy comp5 >= 2
+    const c1_1_4 = fStudents.filter(s => {
+      const comp = fCompetencyAssessments.get(s.id);
+      if (comp) return comp.c5 >= 2;
+      const legacy = legacyByStudent.get(s.id);
+      return Boolean(legacy && legacy.competencies?.comp5 >= 2);
+    }).length;
+
     // 1.1.5 ผลสัมฤทธิ์: grade >= 3 or score >= 75
-    // Map latest grade for each student
-    const studentGrades = new Map<string, boolean>();
-    fSubjectScores.forEach(s => {
-      const isGood = s.score >= 75 || s.grade === '3' || s.grade === '3.5' || s.grade === '4';
-      if (!studentGrades.has(s.studentId) || isGood) studentGrades.set(s.studentId, isGood); // Take true if any is good, or we can average. Let's just say if they have good grades. 
-    });
-    // better logic: count students whose average score across subjects is good.
     const studentAvgScore = new Map<string, {total: number, count: number}>();
     fSubjectScores.forEach(s => {
       if (!studentAvgScore.has(s.studentId)) studentAvgScore.set(s.studentId, {total: 0, count: 0});
@@ -261,8 +304,13 @@ export function SARMonitoringDashboard({ teachers, students: allStudents, system
       if (data.total / data.count >= 75) c1_1_5++;
     });
 
-    // 1.1.6 งานอาชีพ: comp4 >= 2
-    const c1_1_6 = fStudentAssessments.filter(a => a.competencies?.comp4 >= 2).length;
+    // 1.1.6 งานอาชีพ/ทักษะชีวิต: OBEC Competency c4 >= 2 OR legacy comp4 >= 2
+    const c1_1_6 = fStudents.filter(s => {
+      const comp = fCompetencyAssessments.get(s.id);
+      if (comp) return comp.c4 >= 2;
+      const legacy = legacyByStudent.get(s.id);
+      return Boolean(legacy && legacy.competencies?.comp4 >= 2);
+    }).length;
 
     // 1.2.1 ค่านิยมที่ดี: Average traits >= 2. We'll check trait1..8 >= 2 as a whole or sum >= 16
     const c1_2_1 = fStudentAssessments.filter(a => {
@@ -289,7 +337,7 @@ export function SARMonitoringDashboard({ teachers, students: allStudents, system
       c1_2_3: calcPerc(c1_2_3),
       c1_2_4: calcPerc(c1_2_4)
     };
-  }, [fStudentAssessments, fStudents.length, fLessonRecords, fSubjectScores, fDisciplineIncidents]);
+  }, [fStudentAssessments, fCompetencyAssessments, fStudents, fLessonRecords, fSubjectScores, fDisciplineIncidents]);
 
   // --- CALCULATION LOGIC ---
 

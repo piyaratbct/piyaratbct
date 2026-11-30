@@ -129,6 +129,24 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["id", "studentId", "sectionId", "academicYear", "title", "createdById", "createdByName", "createdAt", "updatedAt"]
+    },
+    "CompetencyAssessment": {
+      "title": "CompetencyAssessment",
+      "description": "OBEC 5 Key Learner Competencies assessment per student per term (0-3 scale)",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "semester": { "type": "string" },
+        "c1": { "type": "number" },
+        "c2": { "type": "number" },
+        "c3": { "type": "number" },
+        "c4": { "type": "number" },
+        "c5": { "type": "number" },
+        "updatedAt": { "type": "string" },
+        "updatedByName": { "type": "string" }
+      },
+      "required": ["studentId", "academicYear", "semester", "c1", "c2", "c3", "c4", "c5"]
     }
   },
   "firestore": {
@@ -155,6 +173,10 @@
     "/student_portfolios/{entryId}": {
       "schema": "StudentPortfolioEntry",
       "description": "Student portfolio entries contributed by teachers, special teachers, academic staff, deputies, and admins"
+    },
+    "/competencyAssessments/{assessmentId}": {
+      "schema": "CompetencyAssessment",
+      "description": "OBEC 5 Key Learner Competencies term assessments per student"
     }
   }
 }

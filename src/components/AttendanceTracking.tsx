@@ -20,8 +20,14 @@ interface AttendanceTrackingProps {
 }
 
 export function AttendanceTracking({ students, gradeLevel, teacherId, teacherName, semester, academicYear, initialDate, initialPeriod, initialSubject, onClose }: AttendanceTrackingProps) {
-  const [date, setDate] = useState<string>(initialDate || new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState<string>(initialDate || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }));
   const [period, setPeriod] = useState<string>(initialPeriod || PERIODS[1]);
+
+  useEffect(() => {
+    if (initialDate) {
+      setDate(initialDate);
+    }
+  }, [initialDate]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [applyToAllPeriods, setApplyToAllPeriods] = useState(false);

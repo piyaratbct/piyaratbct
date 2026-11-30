@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { Student, Teacher, AttendanceSession, GRADE_LEVELS } from '../types';
-import { Printer, X, Calendar, Users, UserCheck, UserX, AlertCircle, Phone, RefreshCw, LayoutTemplate } from 'lucide-react';
+import { Printer, X, Calendar, Users, UserCheck, UserX, AlertCircle, AlertTriangle, Phone, RefreshCw, LayoutTemplate } from 'lucide-react';
 import { PDFPrintHelper, PrintPageContainer, PrintHeader, PrintSignatureBox } from './PDFPrintHelper';
 import { SchoolLogo } from './PrintTemplate';
 
@@ -47,6 +47,8 @@ interface GradeAttendanceStat {
   
   homeroomTeacherName?: string;
   hasRecord: boolean;
+  checkedStudents: number;
+  unmarkedStudents: number;
 }
 
 interface AbsentStudentDetail {
@@ -259,6 +261,8 @@ export const DailyAttendanceReportModal: React.FC<DailyAttendanceReportModalProp
       const leaveTotal = leaveMale + leaveFemale;
       const lateTotal = lateMale + lateFemale;
       const unattendedTotal = absentTotal + sickTotal + leaveTotal;
+      const checkedStudents = presentTotal + unattendedTotal;
+      const unmarkedStudents = Math.max(0, totalCount - checkedStudents);
       const attendanceRate = totalCount > 0 ? (presentTotal / totalCount) * 100 : 0;
 
       stats.push({
@@ -285,11 +289,29 @@ export const DailyAttendanceReportModal: React.FC<DailyAttendanceReportModalProp
         attendanceRate,
         homeroomTeacherName: teacherName,
         hasRecord,
+        checkedStudents,
+        unmarkedStudents,
       });
     });
 
     return stats;
   }, [allGrades, activeStudents, gradeSessionMap, teachers]);
+
+  // Detect active classes that have not recorded or have incomplete attendance on selectedDate
+  const incompleteReportSummary = useMemo(() => {
+    const activeGradeStats = gradeStats.filter((st) => st.totalStudents > 0);
+    const missingGrades = activeGradeStats.filter((st) => !st.hasRecord);
+    const partialGrades = activeGradeStats.filter((st) => st.hasRecord && st.unmarkedStudents > 0);
+    const totalUnmarked = activeGradeStats.reduce((sum, st) => sum + st.unmarkedStudents, 0);
+    return {
+      totalActiveGrades: activeGradeStats.length,
+      completeCount: activeGradeStats.length - missingGrades.length - partialGrades.length,
+      missingGrades,
+      partialGrades,
+      totalUnmarked,
+      hasIncomplete: missingGrades.length > 0 || partialGrades.length > 0,
+    };
+  }, [gradeStats]);
 
   // Absent & Leave students list for follow-up
   const absentStudentsList = useMemo(() => {
@@ -488,6 +510,37 @@ export const DailyAttendanceReportModal: React.FC<DailyAttendanceReportModalProp
         </div>
       }
     >
+      {/* Screen-only Incomplete Data Warning Banner before Printing */}
+      {!loading && incompleteReportSummary.hasIncomplete && (
+        <div className="max-w-[210mm] mx-auto mb-3 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 shadow-sm print:hidden">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="text-xs leading-relaxed space-y-1">
+              <p className="font-black text-amber-950">
+                แจ้งเตือนก่อนพิมพ์: สถิติประจำวันที่ {formatThaiDateFull(selectedDate)} ยังบันทึกไม่ครบถ้วน
+                {' '}({incompleteReportSummary.completeCount}/{incompleteReportSummary.totalActiveGrades} ห้อง • นักเรียนที่ยังไม่เช็ก {incompleteReportSummary.totalUnmarked} คน)
+              </p>
+              {incompleteReportSummary.missingGrades.length > 0 && (
+                <p className="text-rose-800 font-semibold">
+                  • ยังไม่ได้บันทึกเช็กชื่อ ({incompleteReportSummary.missingGrades.length} ห้อง):{' '}
+                  {incompleteReportSummary.missingGrades
+                    .map((g) => `${g.gradeLevel}${g.homeroomTeacherName && g.homeroomTeacherName !== '-' ? ` (${g.homeroomTeacherName})` : ''}`)
+                    .join(', ')}
+                </p>
+              )}
+              {incompleteReportSummary.partialGrades.length > 0 && (
+                <p className="text-amber-900 font-semibold">
+                  • บันทึกไม่ครบรายบุคคล ({incompleteReportSummary.partialGrades.length} ห้อง):{' '}
+                  {incompleteReportSummary.partialGrades
+                    .map((g) => `${g.gradeLevel} (${g.checkedStudents}/${g.totalStudents} คน)`)
+                    .join(', ')}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <PrintPageContainer>
         {/* Document Header */}
         <div className="text-center relative mb-4 border-b border-slate-900/40 pb-3">
@@ -574,8 +627,13 @@ export const DailyAttendanceReportModal: React.FC<DailyAttendanceReportModalProp
                     <td className="border border-slate-900 px-1 py-1 text-center font-medium">{idx + 1}</td>
                     <td className="border border-slate-900 px-2 py-1 font-bold whitespace-nowrap text-slate-800">
                       {st.gradeLevel}
-                      {!st.hasRecord && (
-                        <span className="ml-1 text-[9px] text-amber-600 font-normal print:hidden">(ยังไม่เช็ก)</span>
+                      {st.totalStudents > 0 && !st.hasRecord && (
+                        <span className="ml-1 text-[9px] text-rose-600 font-bold print:hidden">(ยังไม่เช็ก)</span>
+                      )}
+                      {st.totalStudents > 0 && st.hasRecord && st.unmarkedStudents > 0 && (
+                        <span className="ml-1 text-[9px] text-amber-700 font-bold print:hidden">
+                          (ไม่ครบ {st.checkedStudents}/{st.totalStudents})
+                        </span>
                       )}
                     </td>
                     <td className="border border-slate-900 px-1 py-1 text-center">{st.maleStudents}</td>
@@ -673,9 +731,15 @@ export const DailyAttendanceReportModal: React.FC<DailyAttendanceReportModalProp
             </div>
 
             {absentStudentsList.length === 0 ? (
-              <div className="border border-dashed border-emerald-300 rounded p-3 text-center text-xs font-bold text-emerald-700 bg-emerald-50/40 print:bg-transparent">
-                ✓ ไม่มีนักเรียนขาดหรือลาเรียนในวันนี้ (มาเรียนครบ 100%)
-              </div>
+              incompleteReportSummary.hasIncomplete ? (
+                <div className="border border-dashed border-amber-300 rounded p-3 text-center text-xs font-bold text-amber-800 bg-amber-50/60 print:bg-transparent">
+                  ⚠ ยังไม่พบรายชื่อนักเรียนขาด/ลาจากห้องที่บันทึกแล้ว (หมายเหตุ: ยังมีข้อมูลไม่ครบอีก {incompleteReportSummary.missingGrades.length + incompleteReportSummary.partialGrades.length} ห้อง)
+                </div>
+              ) : (
+                <div className="border border-dashed border-emerald-300 rounded p-3 text-center text-xs font-bold text-emerald-700 bg-emerald-50/40 print:bg-transparent">
+                  ✓ ไม่มีนักเรียนขาดหรือลาเรียนในวันนี้ (มาเรียนครบ 100%)
+                </div>
+              )
             ) : (
               <table className="w-full text-xs border-collapse border border-slate-900 mx-auto">
                 <thead>

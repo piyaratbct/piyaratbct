@@ -301,6 +301,24 @@ service cloud.firestore {
       allow write: if isSignedIn();
     }
 
+    match /competencyAssessments/{assessmentId} {
+      allow read: if isSignedIn();
+      allow create, update: if isPortfolioContributor()
+        && request.resource.data.studentId is string
+        && request.resource.data.studentId.size() > 0
+        && request.resource.data.studentId.size() <= 128
+        && request.resource.data.academicYear is string
+        && request.resource.data.academicYear.size() > 0
+        && request.resource.data.semester is string
+        && request.resource.data.semester.size() > 0
+        && (!('c1' in request.resource.data) || (request.resource.data.c1 is number && request.resource.data.c1 >= 0 && request.resource.data.c1 <= 3))
+        && (!('c2' in request.resource.data) || (request.resource.data.c2 is number && request.resource.data.c2 >= 0 && request.resource.data.c2 <= 3))
+        && (!('c3' in request.resource.data) || (request.resource.data.c3 is number && request.resource.data.c3 >= 0 && request.resource.data.c3 <= 3))
+        && (!('c4' in request.resource.data) || (request.resource.data.c4 is number && request.resource.data.c4 >= 0 && request.resource.data.c4 <= 3))
+        && (!('c5' in request.resource.data) || (request.resource.data.c5 is number && request.resource.data.c5 >= 0 && request.resource.data.c5 <= 3));
+      allow delete: if isPortfolioManager();
+    }
+
     match /studentBadges/{badgeId} {
       allow read: if isSignedIn();
       allow write: if isSignedIn();

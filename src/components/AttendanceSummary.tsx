@@ -3,11 +3,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { collection, query, where, getDocs, orderBy, deleteDoc, doc, onSnapshot } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { AttendanceSession, GRADE_LEVELS, SUBJECTS } from '../types';
-import { CalendarDays, Clock, CheckCircle2, XCircle, AlertCircle, HelpCircle, FileText, Users, Loader2, Edit3, Trash2, BookOpen, Printer } from 'lucide-react';
+import { CalendarDays, Clock, CheckCircle2, XCircle, AlertCircle, HelpCircle, FileText, Users, Loader2, Edit3, Trash2, BookOpen, Printer, History } from 'lucide-react';
 import { AttendanceStudentCumulative } from './AttendanceStudentCumulative';
 import { LearningHoursReport } from './LearningHoursReport';
 import { AttendanceTracking } from './AttendanceTracking';
 import { DailyAttendanceReportModal } from './DailyAttendanceReportModal';
+import { RetroactiveAttendanceAuditModal } from './RetroactiveAttendanceAuditModal';
 
 import { Student } from '../types';
 
@@ -28,6 +29,7 @@ export function AttendanceSummary({ systemAcademicYear, systemSemester, students
   const [termStartDate, setTermStartDate] = useState<string>('');
   const [termEndDate, setTermEndDate] = useState<string>('');
   const [showDailyReport, setShowDailyReport] = useState<boolean>(false);
+  const [showRetroAudit, setShowRetroAudit] = useState<boolean>(false);
 
   // Filter out inactive/transferred/graduated students completely
   const activeStudents = useMemo(() => {
@@ -157,6 +159,14 @@ export function AttendanceSummary({ systemAcademicYear, systemSemester, students
               <Users className="h-4 w-4" /> สรุปสะสมรายบุคคล
             </button>
           </div>
+
+          <button
+            onClick={() => setShowRetroAudit(true)}
+            className="px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 shadow-xs transition-all active:scale-95"
+            title="ตรวจสอบสถิติการเช็กชื่อย้อนหลังอัตโนมัติ"
+          >
+            <History className="h-4 w-4 text-amber-600" /> ตรวจสอบย้อนหลัง
+          </button>
 
           <button
             onClick={() => setShowDailyReport(true)}
@@ -434,6 +444,22 @@ export function AttendanceSummary({ systemAcademicYear, systemSemester, students
           academicYear={systemAcademicYear}
           students={activeStudents}
           onClose={() => setShowDailyReport(false)}
+        />
+      )}
+
+      {showRetroAudit && (
+        <RetroactiveAttendanceAuditModal
+          students={activeStudents}
+          semester={systemSemester}
+          academicYear={systemAcademicYear}
+          termStartDate={termStartDate}
+          termEndDate={termEndDate}
+          onClose={() => setShowRetroAudit(false)}
+          onNavigateToAttendance={(grade, date) => {
+            setSelectedGrade(grade);
+            setSelectedDate(date);
+            setViewMode('daily');
+          }}
         />
       )}
     </div>

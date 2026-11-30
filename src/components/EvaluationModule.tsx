@@ -21,9 +21,10 @@ import { useAvailableSubjects } from '../hooks/useAvailableSubjects';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useEffect } from 'react';
 import { CharacterAssessmentView } from './CharacterAssessmentView';
+import { CompetencyAssessmentView } from './CompetencyAssessmentView';
 import { KindergartenEvaluationDashboard } from './KindergartenEvaluationDashboard';
 import { KindergartenAssessmentSheet } from './KindergartenAssessmentSheet';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, BrainCircuit } from 'lucide-react';
 
 const getFirstSelectableSubject = (subjectsList: any[], teacher?: any, schedulesList?: TeacherSchedule[], grade?: string): string => {
   if (!subjectsList || subjectsList.length === 0) return '';
@@ -63,14 +64,14 @@ interface EvaluationModuleProps {
   systemSemester?: string;
   students: Student[];
   currentTeacher?: any;
-  initialTab?: 'overview' | 'grades' | 'kindergarten' | 'attendance' | 'character';
+  initialTab?: 'overview' | 'grades' | 'kindergarten' | 'attendance' | 'character' | 'competency';
   initialSubject?: string;
   initialGrade?: string;
 }
 
 export const EvaluationModule: React.FC<EvaluationModuleProps> = ({ systemAcademicYear, systemSemester, students: allStudents, currentTeacher, initialTab, initialSubject, initialGrade }) => {
   const students = React.useMemo(() => allStudents.filter(s => s.status === 'active' || !s.status), [allStudents]);
-  const [activeTab, setActiveTab] = useState<'overview' | 'grades' | 'kindergarten' | 'attendance' | 'character'>(initialTab || 'overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'grades' | 'kindergarten' | 'attendance' | 'character' | 'competency'>(initialTab || 'overview');
   const [overviewSubTab, setOverviewSubTab] = useState<'primary' | 'kindergarten'>('primary');
   const [selectedGrade, setSelectedGrade] = useState<string>(initialGrade || GRADE_LEVELS.find(g => g.includes('ประถม')) || GRADE_LEVELS[0]);
   const fetchedAvailableSubjects = useAvailableSubjects(selectedGrade);
@@ -1662,6 +1663,15 @@ export const EvaluationModule: React.FC<EvaluationModuleProps> = ({ systemAcadem
               <ShieldCheck className="h-5 w-5 lg:h-4 lg:w-4 shrink-0" /> <span className="text-left leading-tight whitespace-nowrap">คุณลักษณะฯ 8 ประการ</span>
             </button>
 
+            <button
+              onClick={() => setActiveTab('competency')}
+              className={`flex-none flex flex-row items-center justify-center gap-2 py-2 px-4 rounded-xl text-xs lg:text-sm font-bold transition-all ${
+                activeTab === 'competency' ? 'bg-white text-emerald-600 shadow-sm ring-1 ring-slate-200/50' : 'text-slate-500 hover:bg-white/60 hover:text-slate-700'
+              }`}
+            >
+              <BrainCircuit className="h-5 w-5 lg:h-4 lg:w-4 shrink-0" /> <span className="text-left leading-tight whitespace-nowrap">สมรรถนะสำคัญ 5 ประการ</span>
+            </button>
+
           </div>
 
           {/* Tab Content */}
@@ -3162,6 +3172,15 @@ export const EvaluationModule: React.FC<EvaluationModuleProps> = ({ systemAcadem
 
           {activeTab === 'character' && (
             <CharacterAssessmentView 
+              students={students}
+              systemAcademicYear={viewYear}
+              systemSemester={viewSemester}
+              currentTeacher={currentTeacher}
+            />
+          )}
+
+          {activeTab === 'competency' && (
+            <CompetencyAssessmentView
               students={students}
               systemAcademicYear={viewYear}
               systemSemester={viewSemester}
