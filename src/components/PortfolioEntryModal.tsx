@@ -20,6 +20,7 @@ import {
 } from '../types';
 import { db, cleanFirestoreData, handleFirestoreError, OperationType } from '../lib/firebase';
 import { getPortfolioTheme, uploadPortfolioImage } from '../lib/portfolioDefaults';
+import { getUserRoleLabels } from '../lib/roleUtils';
 
 interface PortfolioEntryModalProps {
   isOpen: boolean;
@@ -241,7 +242,7 @@ export const PortfolioEntryModal: React.FC<PortfolioEntryModalProps> = ({
           currentTeacher.thaiName ||
           currentTeacher.displayName ||
           'ครูผู้สอน',
-        createdByRole: editingEntry?.createdByRole || currentTeacher.role || 'teacher',
+        createdByRole: editingEntry?.createdByRole || getUserRoleLabels(currentTeacher, true),
         createdAt: editingEntry?.createdAt || now,
         updatedAt: now,
       };

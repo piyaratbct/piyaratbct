@@ -3,6 +3,7 @@ import { Student, GRADE_LEVELS, CharacterAssessment, StudentBadge, AttendanceSes
 import { Award, CheckCircle, Search, Medal, Sparkles, Filter, ChevronDown, User, ShieldCheck, AlertCircle, BookOpen, Flag, Clock, GraduationCap, ShieldAlert } from 'lucide-react';
 import { collection, doc, setDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { hasAnyRole } from '../lib/roleUtils';
 
 interface CharacterAssessmentViewProps {
   students: Student[];
@@ -385,7 +386,7 @@ export const CharacterAssessmentView: React.FC<CharacterAssessmentViewProps> = (
     return 'bg-slate-50 text-slate-400 border-dashed border-slate-300';
   };
 
-  const isTeacherActionAllowed = currentTeacher?.role === 'admin' || currentTeacher?.role === 'academic' || currentTeacher?.role === 'teacher' || currentTeacher?.role === 'special_teacher';
+  const isTeacherActionAllowed = hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy', 'teacher', 'special_teacher']);
 
   return (
     <div className="space-y-6">

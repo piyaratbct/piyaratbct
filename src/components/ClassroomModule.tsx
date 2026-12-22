@@ -1,5 +1,6 @@
 import { AvatarUpload } from "./AvatarUpload";
 import React, { useState, useEffect } from "react";
+import { hasAnyRole, hasRole, isRestrictedSpecialTeacher } from "../lib/roleUtils";
 import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from "recharts";
 import {
   Users,
@@ -161,10 +162,10 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
 
 
 
-  const isSpecialTeacher = currentTeacher?.role === 'special_teacher';
-  const isStudentManager = !isSpecialTeacher && currentTeacher?.role && ['admin', 'academic', 'deputy', 'discipline', 'staff'].includes(currentTeacher.role);
-  const canPromote = !isSpecialTeacher && currentTeacher?.role && ['admin', 'academic', 'deputy'].includes(currentTeacher.role);
-  const canDeleteStudent = !isSpecialTeacher && currentTeacher?.role === 'admin';
+  const isSpecialTeacher = isRestrictedSpecialTeacher(currentTeacher);
+  const isStudentManager = !isSpecialTeacher && hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy', 'discipline', 'staff']);
+  const canPromote = !isSpecialTeacher && hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy']);
+  const canDeleteStudent = !isSpecialTeacher && hasRole(currentTeacher, 'admin');
 
   useEffect(() => {
     // Fetch students from Firestore
@@ -1053,7 +1054,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
 
                         {/* Action Buttons */}
                         <div className="flex flex-row items-center justify-end md:justify-center gap-1 sm:gap-2 w-full md:w-auto mt-2 md:mt-0 pt-2 md:pt-0 border-t md:border-0 border-slate-100 relative z-10">
-                          {(isStudentManager || currentTeacher?.role === 'staff' || (currentTeacher && (currentTeacher.homeroomClass === student.gradeLevel || currentTeacher.coHomeroomClass === student.gradeLevel))) && (
+                          {(isStudentManager || hasRole(currentTeacher, 'staff') || (currentTeacher && (currentTeacher.homeroomClass === student.gradeLevel || currentTeacher.coHomeroomClass === student.gradeLevel))) && (
                             <button
                               onClick={() => setViewingStudent(student)}
                               className="flex items-center justify-center gap-1 flex-1 md:flex-none p-1.5 sm:px-3 text-slate-500 hover:text-indigo-600 bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 rounded-lg transition-colors text-xs font-bold"
@@ -1075,7 +1076,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
                           
                           {isStudentManager && (
                             <div className="flex gap-1 ml-auto md:ml-0">
-                              {(student.status === "active" || currentTeacher?.role === 'admin') ? (
+                              {(student.status === "active" || hasRole(currentTeacher, 'admin')) ? (
                                 <button
                                   onClick={() => {
                                     setEditingStudent(student);
@@ -1314,7 +1315,7 @@ export const ClassroomModule: React.FC<ClassroomModuleProps> = ({
 
                         {hasAssessed &&
                           assessment &&
-                          (currentTeacher?.role === "admin" ||
+                          (hasRole(currentTeacher, "admin") ||
                             currentTeacher?.id === assessment.teacherId) && (
                             <button
                               onClick={() => setAssessmentToDelete(assessment)}

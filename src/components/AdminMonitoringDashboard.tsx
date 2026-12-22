@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { collection, query, orderBy, onSnapshot, limit } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { Teacher, LessonRecord, LessonPlan } from '../types';
+import { hasAnyRole } from '../lib/roleUtils';
 import { ShieldCheck, FileText, CheckCircle, Clock, AlertTriangle, Users } from 'lucide-react';
 
 interface AdminMonitoringDashboardProps {
@@ -47,7 +48,7 @@ export const AdminMonitoringDashboard: React.FC<AdminMonitoringDashboardProps> =
   const pendingPlans = useMemo(() => plans.filter(p => p.status === 'submitted' || p.status === 'draft'), [plans]); // Or whatever logic for pending plans
 
   const teacherStats = useMemo(() => {
-    return teachers.filter(t => t.role === 'teacher' || t.role === 'special_teacher').map(t => {
+    return teachers.filter(t => hasAnyRole(t, ['teacher', 'special_teacher'])).map(t => {
       const teacherRecords = records.filter(r => r.teacherId === t.id);
       const teacherPlans = plans.filter(p => p.teacherId === t.id);
 

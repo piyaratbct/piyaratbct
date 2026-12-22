@@ -4,13 +4,14 @@ import { BookOpen, Search, Plus, Edit, Trash2, Upload, CheckCircle2, Circle, Loa
 import { collection, query, getDocs, doc, setDoc, deleteDoc, orderBy } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { CurriculumSubject, CurriculumStandard, CurriculumIndicator, GRADE_LEVELS, BASE_GRADE_LEVELS, SUBJECTS } from '../types';
+import { roleInputHasAny } from '../lib/roleUtils';
 
 interface CurriculumManagerProps {
-  currentUserRole?: string;
+  currentUserRole?: string | string[];
 }
 
 export const CurriculumManager: React.FC<CurriculumManagerProps> = ({ currentUserRole = 'teacher' }) => {
-  const canEdit = currentUserRole === 'admin' || currentUserRole === 'academic' || currentUserRole === 'deputy' || currentUserRole === 'staff';
+  const canEdit = roleInputHasAny(currentUserRole, ['admin', 'academic', 'deputy', 'staff']);
 
   const [curriculums, setCurriculums] = useState<CurriculumSubject[]>([]);
   const [selectedCurriculumId, setSelectedCurriculumId] = useState<string | null>(null);

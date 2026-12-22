@@ -13,7 +13,8 @@
         "phoneNumber": { "type": "string" },
         "affiliation": { "type": "string" },
         "displayName": { "type": "string" },
-        "role": { "type": "string", "enum": ["teacher", "special_teacher", "academic", "deputy", "admin", "discipline", "staff"] }
+        "role": { "type": "string", "enum": ["teacher", "special_teacher", "academic", "deputy", "admin", "discipline", "staff"] },
+        "roles": { "type": "array", "description": "Multi-role list of user roles assigned to this account" }
       },
       "required": ["id", "email", "thaiName", "englishName", "employeeId", "phoneNumber", "affiliation", "displayName"]
     },

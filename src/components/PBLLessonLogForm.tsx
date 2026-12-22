@@ -63,7 +63,7 @@ interface PBLLessonLogFormProps {
   teacherId: string;
   onSave: (record: LessonRecord) => void;
   onCancel?: () => void;
-  currentUserRole?: string;
+  currentUserRole?: string | string[];
   currentUserName?: string;
   systemAcademicYear?: string;
   systemSemester?: string;

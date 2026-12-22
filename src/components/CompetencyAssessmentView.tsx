@@ -24,6 +24,7 @@ import {
   Student,
   SubjectScore,
 } from '../types';
+import { hasAnyRole } from '../lib/roleUtils';
 import {
   auth,
   cleanFirestoreData,
@@ -322,9 +323,7 @@ export const CompetencyAssessmentView: React.FC<CompetencyAssessmentViewProps> =
   const isTeacherActionAllowed = useMemo(() => {
     if (!currentTeacher) return false;
     if (currentTeacher.email === 'piyarat.bct@gmail.com') return true;
-    return ['admin', 'academic', 'deputy', 'teacher', 'special_teacher'].includes(
-      currentTeacher.role
-    );
+    return hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy', 'teacher', 'special_teacher']);
   }, [currentTeacher]);
 
   // Compute data-driven evidence & suggested scores per student

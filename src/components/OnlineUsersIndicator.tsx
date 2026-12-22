@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Users, Circle, ChevronDown, Activity } from 'lucide-react';
 import { Teacher } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
+import { getUserRoleLabels, hasRole } from '../lib/roleUtils';
 
 interface Props {
   currentTeacher: Teacher;
@@ -12,7 +13,7 @@ export function OnlineUsersIndicator({ currentTeacher, teachers }: Props) {
   const [isOpen, setIsOpen] = useState(false);
 
   // Only admins can see this
-  if (currentTeacher.role !== 'admin') return null;
+  if (!hasRole(currentTeacher, 'admin')) return null;
 
   // Active within last 15 minutes
   const activeTeachers = teachers.filter(t => 
@@ -77,20 +78,8 @@ export function OnlineUsersIndicator({ currentTeacher, teachers }: Props) {
                       <Circle className="h-1.5 w-1.5 sm:h-2 sm:w-2 fill-current" /> กำลังใช้งาน
                     </div>
                   </div>
-                  <div className="text-[9px] sm:text-[10px] text-slate-400">
-                    {t.role === 'admin'
-                      ? 'ผู้ดูแล'
-                      : t.role === 'academic'
-                      ? 'วิชาการ'
-                      : t.role === 'deputy'
-                      ? 'รองฯ'
-                      : t.role === 'discipline'
-                      ? 'ปกครอง'
-                      : t.role === 'staff'
-                      ? 'ธุรการ'
-                      : t.role === 'special_teacher'
-                      ? 'ครูพิเศษ'
-                      : 'ครู'}
+                  <div className="text-[9px] sm:text-[10px] text-slate-400 text-right max-w-[90px] truncate" title={getUserRoleLabels(t)}>
+                    {getUserRoleLabels(t)}
                   </div>
                 </div>
               ))}

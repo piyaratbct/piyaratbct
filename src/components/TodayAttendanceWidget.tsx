@@ -18,6 +18,7 @@ import {
 import { db } from '../lib/firebase';
 import { collection, query, where, onSnapshot, doc, writeBatch } from 'firebase/firestore';
 import { Student, AttendanceSession, Teacher } from '../types';
+import { hasAnyRole } from '../lib/roleUtils';
 import { DailyAttendanceReportModal } from './DailyAttendanceReportModal';
 import { RetroactiveAttendanceAuditModal } from './RetroactiveAttendanceAuditModal';
 import {
@@ -214,10 +215,13 @@ export function TodayAttendanceWidget({
     return completeness.incompleteGrades.filter((g) => myGrades.includes(g.gradeLevel));
   }, [currentTeacher, completeness.incompleteGrades]);
 
-  const canSendReminders = Boolean(
-    currentTeacher &&
-      ['admin', 'deputy', 'academic', 'discipline', 'staff'].includes(currentTeacher.role || '')
-  );
+  const canSendReminders = hasAnyRole(currentTeacher, [
+    'admin',
+    'deputy',
+    'academic',
+    'discipline',
+    'staff',
+  ]);
 
   const handleSendHomeroomReminders = async () => {
     if (!currentTeacher || sendingReminders || completeness.incompleteGrades.length === 0) return;

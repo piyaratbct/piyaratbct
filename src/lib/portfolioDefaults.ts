@@ -7,6 +7,7 @@ import {
 } from '../types';
 import { storage } from './firebase';
 import { compressImageFile } from './imageUtils';
+import { getRoleDefinition, hasAnyRole } from './roleUtils';
 
 export const DEFAULT_SCHOOL_EMBLEM_URL =
   'https://lh3.googleusercontent.com/d/1D4vTEwUZf9twSndugG7kUIn30OBUR3jH';
@@ -187,13 +188,13 @@ export function normalizeSchoolTemplate(
 export function canEditPortfolioTemplate(teacher?: Teacher | null): boolean {
   if (!teacher) return false;
   if (teacher.email === 'piyarat.bct@gmail.com') return true;
-  return teacher.role === 'admin' || teacher.role === 'academic';
+  return hasAnyRole(teacher, ['admin', 'academic']);
 }
 
 export function canContributePortfolio(teacher?: Teacher | null): boolean {
   if (!teacher) return false;
   if (teacher.email === 'piyarat.bct@gmail.com') return true;
-  return ['teacher', 'special_teacher', 'academic', 'deputy', 'admin'].includes(teacher.role);
+  return hasAnyRole(teacher, ['teacher', 'special_teacher', 'academic', 'deputy', 'admin']);
 }
 
 export function canManagePortfolioEntry(
@@ -202,21 +203,28 @@ export function canManagePortfolioEntry(
 ): boolean {
   if (!teacher) return false;
   if (teacher.email === 'piyarat.bct@gmail.com') return true;
-  if (['admin', 'academic', 'deputy'].includes(teacher.role)) return true;
+  if (hasAnyRole(teacher, ['admin', 'academic', 'deputy'])) return true;
   return Boolean(entryCreatorId && teacher.id === entryCreatorId);
 }
 
-export function getRoleDisplayLabel(role?: string): string {
-  const map: Record<string, string> = {
-    teacher: 'ครูผู้สอน',
-    special_teacher: 'ครูพิเศษ',
-    academic: 'ฝ่ายวิชาการ',
-    deputy: 'รองผู้อำนวยการ',
-    admin: 'ผู้ดูแลระบบ',
-    discipline: 'ฝ่ายปกครอง',
-    staff: 'เจ้าหน้าที่',
-  };
-  return (role && map[role]) || 'ครูผู้สอน';
+export function getRoleDisplayLabel(role?: string | string[]): string {
+  if (Array.isArray(role)) {
+    const labels = role.map((r) => getRoleDefinition(r).shortLabel);
+    return labels.length > 0 ? labels.join(' / ') : 'ครูผู้สอน';
+  }
+  if (!role) return 'ครูผู้สอน';
+  if (role.includes(' / ') || role.includes(',')) {
+    return role
+      .split(/\s*[\/,]\s*/)
+      .filter(Boolean)
+      .map((part) => {
+        const def = getRoleDefinition(part);
+        return def.id === part ? def.shortLabel : part;
+      })
+      .join(' / ');
+  }
+  const def = getRoleDefinition(role);
+  return def.id === role ? def.shortLabel : role;
 }
 
 export function formatThaiShortDate(dateStr?: string): string {

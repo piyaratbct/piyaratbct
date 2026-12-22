@@ -18,6 +18,7 @@ import {
 import { collection, query, where, getDocs, doc, getDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { AttendanceSession, Student, Teacher } from '../types';
+import { hasAnyRole } from '../lib/roleUtils';
 import { DailyAttendanceReportModal } from './DailyAttendanceReportModal';
 import {
   computeRetroactiveAttendanceAudit,
@@ -109,10 +110,13 @@ export const RetroactiveAttendanceAuditModal: React.FC<RetroactiveAttendanceAudi
     return [currentTeacher.homeroomClass, currentTeacher.coHomeroomClass].filter(Boolean) as string[];
   }, [currentTeacher]);
 
-  const canSendReminders = Boolean(
-    currentTeacher &&
-      ['admin', 'deputy', 'academic', 'discipline', 'staff'].includes(currentTeacher.role || '')
-  );
+  const canSendReminders = hasAnyRole(currentTeacher, [
+    'admin',
+    'deputy',
+    'academic',
+    'discipline',
+    'staff',
+  ]);
 
   // Fetch school calendar & term dates if not provided by parent
   useEffect(() => {

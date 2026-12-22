@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { collection, query, getDocs, doc, setDoc, deleteDoc, addDoc, where, onSnapshot, writeBatch } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { Teacher, TeacherSchedule, GRADE_LEVELS, SUBJECTS, PERIODS, BASE_GRADE_LEVELS, sortSubjects } from '../types';
+import { isOnlyTeachingUser } from '../lib/roleUtils';
 import { Calendar, Trash2, Plus, User, BookOpen, AlertCircle, AlertTriangle, Loader2 } from 'lucide-react';
 
 interface ScheduleManagerProps {
@@ -24,7 +25,7 @@ export function ScheduleManager({ systemSemester, systemAcademicYear, currentTea
   const [overviewDay, setOverviewDay] = useState<number>(1);
   const [selectedGrade, setSelectedGrade] = useState<string>(GRADE_LEVELS[0]);
   
-  const isReadOnly = currentTeacher.role === 'teacher' || currentTeacher.role === 'special_teacher';
+  const isReadOnly = isOnlyTeachingUser(currentTeacher);
   const daysOfWeek = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 
   useEffect(() => {

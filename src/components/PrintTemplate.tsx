@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { LessonRecord, Teacher } from '../types';
+import { hasAnyRole, hasRole, isOnlyTeachingUser } from '../lib/roleUtils';
 import { Printer, X, Eye, HelpCircle, Lock, ShieldCheck, ShieldAlert, User, CheckCircle, Edit3, XCircle } from 'lucide-react';
 import { PDFPrintHelper, PrintPageContainer, PrintHeader } from './PDFPrintHelper';
 
@@ -327,7 +328,7 @@ export function PrintTemplate({ record, teacher, academicHead, currentUser, cust
             )
           )}
 
-          {allowAcademicSignature && (currentUser?.role === 'admin' || currentUser?.role === 'academic' || currentUser?.role === 'deputy') && (
+          {allowAcademicSignature && hasAnyRole(currentUser, ['admin', 'academic', 'deputy']) && (
             isDeptHeadApproved && record.deptHeadSignature ? (
               <button 
                 onClick={() => handleResetSignature('deptHead')}
@@ -422,7 +423,7 @@ export function PrintTemplate({ record, teacher, academicHead, currentUser, cust
         
         {!isFullyApproved ? (
           <div className="text-[10px] bg-amber-50 border border-amber-200 text-amber-900 px-3 py-1.5 rounded-xl font-bold">
-            {currentUser?.role === 'teacher' || currentUser?.role === 'special_teacher'
+            {isOnlyTeachingUser(currentUser)
               ? "💡 ตรวจสอบเนื้อหาด้านล่างให้เรียบร้อย และรอหัวหน้าฝ่ายวิชาการตรวจสอบเพื่อลงชื่อตรวจรับรองหลักสูตร" 
               : "💡 เลื่อนดูด้านล่างและคลิกปุ่มแผ่นตราสีเพื่อจำลองลายมือชื่อและลงชื่อตรวจรับรองหลังสอนได้ทันที"}
           </div>
@@ -752,7 +753,7 @@ export function PrintTemplate({ record, teacher, academicHead, currentUser, cust
           defaultName={
             signingRole === 'teacher' 
               ? (currentUser?.thaiName || currentUser?.displayName || teacher.thaiName) 
-              : (currentUser?.thaiName || currentUser?.displayName || academicHead?.thaiName || (currentUser?.role === 'admin' ? 'ผู้ดูแลระบบ' : currentUser?.role === 'deputy' ? 'รองผู้อำนวยการ' : 'หัวหน้าฝ่ายวิชาการ'))
+              : (currentUser?.thaiName || currentUser?.displayName || academicHead?.thaiName || (hasRole(currentUser, 'admin') ? 'ผู้ดูแลระบบ' : hasRole(currentUser, 'deputy') ? 'รองผู้อำนวยการ' : 'หัวหน้าฝ่ายวิชาการ'))
           }
           onSave={handleSaveSignature}
           onClose={() => setSigningRole(null)}

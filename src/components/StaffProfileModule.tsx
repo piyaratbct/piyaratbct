@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, deleteDoc } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { Teacher, PDRecord, PDRecordType } from '../types';
+import { hasAnyRole, hasRole } from '../lib/roleUtils';
 import { Award, BookOpen, GraduationCap, LayoutDashboard, Plus, Trash2, X, FileText, Pencil, ExternalLink, Link as LinkIcon, AlertTriangle } from 'lucide-react';
 
 interface StaffProfileModuleProps {
@@ -21,7 +22,7 @@ export function StaffProfileModule({ currentTeacher, teachers, systemAcademicYea
   const [editingRecord, setEditingRecord] = useState<PDRecord | null>(null);
   const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
 
-  const canViewAll = !isPersonalView && (currentTeacher.role === 'admin' || currentTeacher.role === 'academic' || currentTeacher.role === 'deputy');
+  const canViewAll = !isPersonalView && hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy']);
   const displayTeacher = teachers.find(t => t.id === selectedTeacherId) || currentTeacher;
 
   useEffect(() => {
@@ -360,7 +361,7 @@ export function StaffProfileModule({ currentTeacher, teachers, systemAcademicYea
                  activeTab === 'award' ? 'ประวัติผลงานและรางวัลที่ได้รับ' :
                  'ทะเบียนสื่อ นวัตกรรม และวิจัยในชั้นเรียน'}
               </h3>
-              {(currentTeacher.id === selectedTeacherId || currentTeacher.role === 'admin') && (
+              {(currentTeacher.id === selectedTeacherId || hasRole(currentTeacher, 'admin')) && (
                 <button
                   onClick={() => { setEditingRecord(null); setShowForm(true); }}
                   className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold transition-colors"
@@ -413,7 +414,7 @@ export function StaffProfileModule({ currentTeacher, teachers, systemAcademicYea
                         )}
                       </div>
                       
-                      {(currentTeacher.id === selectedTeacherId || currentTeacher.role === 'admin') && (
+                      {(currentTeacher.id === selectedTeacherId || hasRole(currentTeacher, 'admin')) && (
                         <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                           <button 
                             onClick={() => { setEditingRecord(record); setShowForm(true); }}

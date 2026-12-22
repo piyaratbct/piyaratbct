@@ -2,6 +2,7 @@ import { useAvailableSubjects } from '../hooks/useAvailableSubjects';
 import React, { useState } from "react";
 import { LessonRecord, SUBJECTS, GRADE_LEVELS, Teacher } from "../types";
 import { formatThaiDateTime, formatThaiMonthYear } from '../lib/dateUtils';
+import { roleInputHasAny } from '../lib/roleUtils';
 import {
   Search,
   Filter,
@@ -28,7 +29,7 @@ interface LessonLogListProps {
   records: LessonRecord[];
   teachers?: Teacher[];
   showTeacherFilter?: boolean;
-  currentUserRole?: string;
+  currentUserRole?: string | string[];
   currentTeacherId?: string;
   onEdit: (record: LessonRecord) => void;
   onDelete: (id: string) => void;
@@ -647,7 +648,7 @@ export function LessonLogList({
                   )}
 
                   {/* Edit action */}
-                  {(currentUserRole === "admin" ||
+                  {(roleInputHasAny(currentUserRole, ["admin"]) ||
                     (currentTeacherId &&
                       record.teacherId === currentTeacherId)) &&
                     (record.deptHeadApproved ? (
@@ -670,7 +671,7 @@ export function LessonLogList({
                     ))}
 
                   {/* Delete action with premium double confirmation */}
-                  {(currentUserRole === "admin" ||
+                  {(roleInputHasAny(currentUserRole, ["admin"]) ||
                     (currentTeacherId &&
                       record.teacherId === currentTeacherId)) &&
                     (record.deptHeadApproved ? (
@@ -706,7 +707,7 @@ export function LessonLogList({
                         onClick={() => setDeletingId(record.id)}
                         className="flex items-center space-x-1 px-2.5 py-1.5 text-rose-600 hover:bg-rose-50 border border-slate-200 rounded-lg hover:border-rose-200 transition cursor-pointer"
                         title={
-                          currentUserRole === "admin"
+                          roleInputHasAny(currentUserRole, ["admin"])
                             ? "ลบบันทึก (เฉพาะผู้ดูแลระบบ)"
                             : "ลบบันทึกการสอนของตนเอง"
                         }

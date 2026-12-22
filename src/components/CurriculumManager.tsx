@@ -10,15 +10,16 @@ import { KindergartenTemplateModal } from './KindergartenTemplateModal';
 import { KINDERGARTEN_2568_STANDARDS, KINDERGARTEN_2568_UNITS } from '../lib/kindergartenCurriculumTemplate';
 
 import { Student } from '../types';
+import { roleInputHasAny } from '../lib/roleUtils';
 interface CurriculumManagerProps {
-  currentUserRole?: string;
+  currentUserRole?: string | string[];
   students?: Student[];
   systemSemester?: string;
   systemAcademicYear?: string;
 }
 
 export const CurriculumManager: React.FC<CurriculumManagerProps> = ({ currentUserRole = 'teacher', students = [], systemSemester = '', systemAcademicYear = '' }) => {
-  const canEdit = currentUserRole === 'admin' || currentUserRole === 'academic' || currentUserRole === 'deputy' || currentUserRole === 'staff';
+  const canEdit = roleInputHasAny(currentUserRole, ['admin', 'academic', 'deputy', 'staff']);
 
   const [curriculums, setCurriculums] = useState<CurriculumSubject[]>([]);
   const [selectedCurriculumId, setSelectedCurriculumId] = useState<string | null>(null);

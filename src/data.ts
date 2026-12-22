@@ -9,7 +9,8 @@ export const DEFAULT_TEACHER: Teacher = {
   phoneNumber: '089-765-4321',
   affiliation: 'กลุ่มสาระวิทยาศาสตร์และเทคโนโลยี',
   displayName: 'ครูปิยรัตน์ (Teacher Piyarat)',
-  role: 'teacher'
+  role: 'teacher',
+  roles: ['teacher']
 };
 
 export const MOCK_RECORDS: LessonRecord[] = [

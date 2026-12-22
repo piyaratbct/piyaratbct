@@ -25,12 +25,13 @@ import { CompetencyAssessmentView } from './CompetencyAssessmentView';
 import { KindergartenEvaluationDashboard } from './KindergartenEvaluationDashboard';
 import { KindergartenAssessmentSheet } from './KindergartenAssessmentSheet';
 import { ShieldCheck, BrainCircuit } from 'lucide-react';
+import { hasAnyRole } from '../lib/roleUtils';
 
 const getFirstSelectableSubject = (subjectsList: any[], teacher?: any, schedulesList?: TeacherSchedule[], grade?: string): string => {
   if (!subjectsList || subjectsList.length === 0) return '';
   
   let finalSubjects = subjectsList;
-  if (teacher && !['admin', 'academic', 'deputy'].includes(teacher?.role) && schedulesList && grade) {
+  if (teacher && !hasAnyRole(teacher, ['admin', 'academic', 'deputy']) && schedulesList && grade) {
     const teacherSubjectsForGrade = new Set<string>(
       schedulesList
         .filter(s => s.teacherId === teacher.id && s.gradeLevel === grade)
@@ -178,7 +179,7 @@ export const EvaluationModule: React.FC<EvaluationModuleProps> = ({ systemAcadem
     if (!currentTeacher || !selectedSubject || !selectedGrade) return false;
     
     // Admin, Academic, Deputy always have access
-    if (['admin', 'academic', 'deputy'].includes(currentTeacher?.role)) return true;
+    if (hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy'])) return true;
     
     // Check if the current teacher is assigned to this subject and grade in the schedules
     return schedules.some(
@@ -188,11 +189,9 @@ export const EvaluationModule: React.FC<EvaluationModuleProps> = ({ systemAcadem
     );
   }, [currentTeacher, schedules, selectedSubject, selectedGrade]);
 
-  const isReadOnly = (isHistorical && currentTeacher?.role !== 'admin' && currentTeacher?.role !== 'academic') || (!isHistorical && selectedSubject !== '' && !isTeacherAssigned);
+  const isReadOnly = (isHistorical && !hasAnyRole(currentTeacher, ['admin', 'academic'])) || (!isHistorical && selectedSubject !== '' && !isTeacherAssigned);
 
-  const canManageStandardScore = Boolean(
-    currentTeacher && ['admin', 'academic', 'deputy'].includes(currentTeacher?.role)
-  );
+  const canManageStandardScore = hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy']);
 
   const [attendanceSessions, setAttendanceSessions] = useState<AttendanceSession[]>([]);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -1741,7 +1740,7 @@ export const EvaluationModule: React.FC<EvaluationModuleProps> = ({ systemAcadem
                     {(() => {
                        
                       let finalSubjects = fetchedAvailableSubjects;
-                      if (currentTeacher && !['admin', 'academic', 'deputy'].includes(currentTeacher.role)) {
+                      if (currentTeacher && !hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy'])) {
                         const teacherSubjectsForGrade = new Set<string>(schedules.filter(s => s.teacherId === currentTeacher.id && s.gradeLevel === selectedGrade).map(s => s.subject === 'อื่นๆ' ? (s.customSubject || s.subject) : s.subject));
                         if (teacherSubjectsForGrade.size > 0) {
                             // Filter grouped data
@@ -1794,7 +1793,7 @@ export const EvaluationModule: React.FC<EvaluationModuleProps> = ({ systemAcadem
                     {(() => {
                        let availableGrades = uniqueGrades.filter(g => g.includes('ประถม'));
                        // Smart Filter: If not admin/academic, only show grades they teach for the selected subject
-                       if (currentTeacher && !['admin', 'academic', 'deputy'].includes(currentTeacher.role)) {
+                       if (currentTeacher && !hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy'])) {
                           const teacherGradesForSubject = new Set<string>(schedules.filter(s => s.teacherId === currentTeacher.id && (s.subject === selectedSubject || s.customSubject === selectedSubject)).map(s => s.gradeLevel));
                           if (teacherGradesForSubject.size > 0) {
                               availableGrades = Array.from(teacherGradesForSubject).filter(g => g.includes('ประถม')).sort();

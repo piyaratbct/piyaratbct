@@ -12,6 +12,14 @@ import {
   getSchoolDatesInRange,
   shiftDateStr,
 } from "./lib/dailyAttendanceUtils";
+import {
+  getRoleDefinition,
+  getUserRoleLabels,
+  getUserRoles,
+  hasAnyRole,
+  hasRole,
+  isOnlyTeachingUser,
+} from "./lib/roleUtils";
 import { MOCK_RECORDS, DEFAULT_TEACHER } from "./data";
 import { AuthView } from "./components/AuthView";
 import { DashboardStats } from "./components/DashboardStats";
@@ -468,7 +476,7 @@ export default function App() {
     // Set records query based on Role-Based Access Control list constraints
     let recordsQuery;
     try {
-      const canReadAll = ['admin', 'academic', 'deputy'].includes(currentTeacher.role || '');
+      const canReadAll = hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy']);
       if (canReadAll) {
         recordsQuery = collection(db, "records");
       } else {
@@ -500,7 +508,7 @@ export default function App() {
         // Auto-seeding for new teachers (highly polished out-of-the-box system demo)
         if (
           fetchedRecords.length === 0 &&
-          currentTeacher.role === "teacher" &&
+          hasRole(currentTeacher, "teacher") &&
           !currentTeacher.hasSeeded
         ) {
           const updatedTeacher = { ...currentTeacher, hasSeeded: true };
@@ -570,7 +578,7 @@ export default function App() {
           });
           if (
             fetchedRecords.length > 0 &&
-            currentTeacher.role === "teacher" &&
+            hasRole(currentTeacher, "teacher") &&
             !currentTeacher.hasSeeded
           ) {
             const updatedTeacher = { ...currentTeacher, hasSeeded: true };
@@ -599,6 +607,21 @@ export default function App() {
           fetchedTeachers.push(DEFAULT_TEACHER);
         }
         setTeachers(fetchedTeachers);
+
+        // Live-sync currentTeacher when an admin updates their roles or homeroom classes
+        const freshSelf = fetchedTeachers.find((t) => t.id === currentTeacher.id);
+        if (freshSelf) {
+          const prevRolesKey = getUserRoles(currentTeacher).join(',');
+          const nextRolesKey = getUserRoles(freshSelf).join(',');
+          const changed =
+            prevRolesKey !== nextRolesKey ||
+            (currentTeacher.homeroomClass || '') !== (freshSelf.homeroomClass || '') ||
+            (currentTeacher.coHomeroomClass || '') !== (freshSelf.coHomeroomClass || '') ||
+            (currentTeacher.affiliation || '') !== (freshSelf.affiliation || '');
+          if (changed) {
+            setCurrentTeacher((prev) => (prev ? { ...prev, ...freshSelf } : freshSelf));
+          }
+        }
       },
       (err) => {
         handleFirestoreError(err, OperationType.GET, "teachers");
@@ -608,7 +631,7 @@ export default function App() {
     let unsubPlans: (() => void) | undefined;
     let unsubPlansCo: (() => void) | undefined;
 
-    const canReadAll = ['admin', 'academic', 'deputy'].includes(currentTeacher.role || '');
+    const canReadAll = hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy']);
 
     const handlePlansSnapshot = (snapshot: any, source: 'main' | 'co') => {
       setPlans(prevPlans => {
@@ -727,7 +750,7 @@ export default function App() {
       unsubStudents();
       unsubNotifications();
     };
-  }, [currentTeacher?.id, currentTeacher?.role]);
+  }, [currentTeacher?.id, currentTeacher?.role, currentTeacher?.roles?.join(',')]);
 
   // Real-time subscription for today's daily attendance sessions & school holidays
   useEffect(() => {
@@ -870,10 +893,13 @@ export default function App() {
     retroactiveAttendanceAudit && retroactiveAttendanceAudit.incompleteDays.length > 0
   );
 
-  const isOversightRole = Boolean(
-    currentTeacher &&
-      ["admin", "deputy", "academic", "discipline", "staff"].includes(currentTeacher.role || "")
-  );
+  const isOversightRole = hasAnyRole(currentTeacher, [
+    "admin",
+    "deputy",
+    "academic",
+    "discipline",
+    "staff",
+  ]);
 
   const shouldShowTopDailyStatsBar =
     !dismissedDailyStatsBanner &&
@@ -1187,7 +1213,7 @@ export default function App() {
       !pEmployeeId ||
       !pPhoneNumber ||
       !pDisplayName ||
-      ((currentTeacher.role === "teacher" || currentTeacher.role === "special_teacher") && !pAffiliation)
+      (isOnlyTeachingUser(currentTeacher) && !pAffiliation)
     ) {
       alert("กรุณากรอกข้อมูลโปรไฟล์ของคุณครูให้ครบทุกช่อง");
       return;
@@ -1264,7 +1290,7 @@ export default function App() {
 
       if (isEdit && existing && currentTeacher) {
         const isOwner = existing.teacherId === currentTeacher.id;
-        const isAdmin = currentTeacher.role === "admin";
+        const isAdmin = hasRole(currentTeacher, "admin");
         if (!isAdmin && !isOwner) {
           alert(
             "🔒 ขออภัย! เฉพาะผู้ดูแลระบบ (System Administrator) หรือคุณครูที่เป็นเจ้าของเอกสารเท่านั้นที่มีสิทธิ์แก้ไขบันทึกนี้ได้",
@@ -1285,17 +1311,8 @@ export default function App() {
       let lastEditedAt = record.lastEditedAt;
 
       if (isEdit) {
-        const roleMap: any = {
-          teacher: "คุณครูผู้สอน",
-          special_teacher: "ครูพิเศษ",
-          academic: "หัวหน้าฝ่ายวิชาการ",
-          deputy: "รองผู้อำนวยการ",
-          admin: "ผู้ดูแลระบบ",
-          discipline: "หัวหน้างานปกครอง",
-          staff: "เจ้าหน้าที่ธุรการ",
-        };
         const currentRoleStr = currentTeacher
-          ? roleMap[currentTeacher.role || ""] || "ผู้ใช้งาน"
+          ? getUserRoleLabels(currentTeacher, true)
           : "ผู้ใช้งาน";
         const editorNameStr = currentTeacher
           ? `${currentTeacher.thaiName || currentTeacher.displayName} (${currentRoleStr})`
@@ -1349,7 +1366,7 @@ export default function App() {
       if (!existing) return;
 
       const isOwner = existing.teacherId === currentTeacher.id;
-      const isAdmin = currentTeacher.role === "admin";
+      const isAdmin = hasRole(currentTeacher, "admin");
 
       if (!isAdmin && !isOwner) {
         alert(
@@ -1566,7 +1583,7 @@ export default function App() {
       if (!existing) return;
 
       const isOwner = existing.teacherId === currentTeacher.id;
-      const isAdmin = currentTeacher.role === "admin";
+      const isAdmin = hasRole(currentTeacher, "admin");
 
       if (!isAdmin && !isOwner) {
         alert(
@@ -1625,7 +1642,7 @@ export default function App() {
 
   const handleDeleteTeacher = async (teacherId: string) => {
     if (!currentTeacher) return;
-    if (currentTeacher.role !== "admin") {
+    if (!hasRole(currentTeacher, "admin")) {
       alert("🔒 เฉพาะผู้ดูแลระบบเท่านั้นที่สามารถลบบัญชีผู้ใช้ได้");
       return;
     }
@@ -1650,7 +1667,7 @@ export default function App() {
 
   const handleUpdateTeacher = async (teacherId: string, updates: Partial<Teacher>) => {
     if (!currentTeacher) return;
-    if (currentTeacher.role !== "admin") {
+    if (!hasRole(currentTeacher, "admin")) {
       alert("🔒 เฉพาะผู้ดูแลระบบเท่านั้นที่สามารถแก้ไขบัญชีผู้ใช้ได้");
       return;
     }
@@ -2316,7 +2333,7 @@ export default function App() {
               <span className="text-xs font-semibold opacity-90 truncate w-full text-center sm:text-left">(LessonDiscipline)</span>
             </div>
           </button>
-          {(currentTeacher.role === "admin" || currentTeacher.role === "staff") && (
+          {hasAnyRole(currentTeacher, ["admin", "staff"]) && (
             <button
               onClick={() => setActiveModule("admission")}
               className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-6 py-2 sm:py-3 rounded-xl text-xs sm:text-sm font-bold transition-all lg:min-w-[200px] flex-1 min-w-0 ${
@@ -2333,7 +2350,7 @@ export default function App() {
             </button>
           )}
 
-          {(currentTeacher.role === "admin" || currentTeacher.role === "academic" || currentTeacher.role === "deputy") && (
+          {hasAnyRole(currentTeacher, ["admin", "academic", "deputy"]) && (
             <button
               onClick={() => setActiveModule("sar")}
               className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-6 py-2 sm:py-3 rounded-xl text-xs sm:text-sm font-bold transition-all lg:min-w-[200px] flex-1 min-w-0 ${
@@ -2350,7 +2367,7 @@ export default function App() {
             </button>
           )}
 
-          {(currentTeacher.role === "admin" || currentTeacher.role === "staff") && (
+          {hasAnyRole(currentTeacher, ["admin", "staff"]) && (
             <button
               onClick={() => setActiveModule("users" as any)}
               className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-6 py-2 sm:py-3 rounded-xl text-xs sm:text-sm font-bold transition-all lg:min-w-[200px] flex-1 min-w-0 ${
@@ -2395,6 +2412,27 @@ export default function App() {
                 ยินดีต้อนรับเข้าสู่ระบบจัดการข้อมูลการสอนและชั้นเรียน<br className="sm:hidden" /> สถานะของคุณครูคือ{" "}
                 <b className="text-sky-700">{currentTeacher.affiliation}</b>
               </p>
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {getUserRoles(currentTeacher).map((r, idx, arr) => {
+                  const def = getRoleDefinition(r);
+                  const isPrimary = idx === 0;
+                  return (
+                    <span
+                      key={r}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${def.badgeStyle} ${
+                        isPrimary ? '' : 'border-dashed opacity-90'
+                      }`}
+                    >
+                      <span>{def.shortLabel}</span>
+                      {arr.length > 1 && (
+                        <span className="text-[9px] opacity-75">
+                          ({isPrimary ? 'หลัก' : 'รอง'})
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -2553,7 +2591,7 @@ export default function App() {
                 </div>
               </button>
 
-              {currentTeacher.role === 'admin' && (
+              {hasRole(currentTeacher, 'admin') && (
                 <button 
                   onClick={() => setShowResignedStudentsModal(true)}
                   className="bg-white p-4 sm:p-6 rounded-2xl border border-rose-100 shadow-sm flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 hover:shadow-md hover:border-rose-300 transition-all text-left text-inherit cursor-pointer relative group"
@@ -2579,7 +2617,7 @@ export default function App() {
             </div>
 
             {/* Admin-only Withdrawn/Resigned Students Dashboard Section */}
-            {currentTeacher.role === 'admin' && (
+            {hasRole(currentTeacher, 'admin') && (
               <ResignedStudentsOverviewCard
                 students={students}
                 onOpenModal={() => setShowResignedStudentsModal(true)}
@@ -2687,7 +2725,7 @@ export default function App() {
                   เปิดใช้งาน
                 </div>
               </button>
-              {(currentTeacher.role === "admin" || currentTeacher.role === "staff") && (
+              {hasAnyRole(currentTeacher, ["admin", "staff"]) && (
                 <button
                   onClick={() => setActiveModule("admission")}
                   className="bg-white p-8 rounded-2xl border border-indigo-100 shadow-sm hover:shadow-md hover:border-indigo-300 hover:-translate-y-1 transition-all text-left flex flex-col items-center text-center group relative overflow-hidden"
@@ -2708,7 +2746,7 @@ export default function App() {
                   </div>
                 </button>
               )}
-              {(currentTeacher.role === "admin" || currentTeacher.role === "academic" || currentTeacher.role === "deputy") && (
+              {hasAnyRole(currentTeacher, ["admin", "academic", "deputy"]) && (
                 <button
                   onClick={() => setActiveModule("sar")}
                   className="bg-white p-8 rounded-2xl border border-fuchsia-100 shadow-sm hover:shadow-md hover:border-fuchsia-300 hover:-translate-y-1 transition-all text-left flex flex-col items-center text-center group relative overflow-hidden"
@@ -2730,7 +2768,7 @@ export default function App() {
                 </button>
               )}
 
-              {(currentTeacher.role === "admin" || currentTeacher.role === "staff") && (
+              {hasAnyRole(currentTeacher, ["admin", "staff"]) && (
                 <button
                   onClick={() => setActiveModule("users" as any)}
                   className="bg-white p-8 rounded-2xl border border-amber-100 shadow-sm hover:shadow-md hover:border-amber-300 hover:-translate-y-1 transition-all text-left flex flex-col items-center text-center group relative overflow-hidden"
@@ -2847,7 +2885,7 @@ export default function App() {
             </div>
 
             {/* Admin Monitoring Dashboard */}
-            {(currentTeacher.role === "admin" || currentTeacher.role === "academic" || currentTeacher.role === "deputy") && (
+            {hasAnyRole(currentTeacher, ["admin", "academic", "deputy"]) && (
               <AdminMonitoringDashboard records={records} plans={plans} teachers={teachers} />
             )}
           </div>
@@ -2936,12 +2974,8 @@ export default function App() {
                   teachers={teachers}
                   initialSubject={teachingInitialSubject}
                   initialGrade={teachingInitialGrade}
-                  showTeacherFilter={
-                    currentTeacher.role === "admin" ||
-                    currentTeacher.role === "academic" ||
-                    currentTeacher.role === "deputy"
-                  }
-                  currentUserRole={currentTeacher.role}
+                  showTeacherFilter={hasAnyRole(currentTeacher, ["admin", "academic", "deputy"])}
+                  currentUserRole={getUserRoles(currentTeacher)}
                   currentTeacherId={currentTeacher.id}
                   onEdit={(r) => {
                     setEditingRecord(r);
@@ -2966,7 +3000,7 @@ export default function App() {
                   onCancel={
                     editingPlan ? () => setEditingPlan(null) : undefined
                   }
-                  currentUserRole={currentTeacher.role}
+                  currentUserRole={getUserRoles(currentTeacher)}
                   currentUserName={currentTeacher.name}
                   systemAcademicYear={systemAcademicYear}
                   systemSemester={systemSemester}
@@ -2980,7 +3014,7 @@ export default function App() {
                   onCancel={
                     editingRecord ? () => setEditingRecord(null) : undefined
                   }
-                  currentUserRole={currentTeacher.role}
+                  currentUserRole={getUserRoles(currentTeacher)}
                   currentUserName={currentTeacher.name}
                   systemAcademicYear={systemAcademicYear}
                   systemSemester={systemSemester}
@@ -2996,12 +3030,8 @@ export default function App() {
                   initialSubject={teachingInitialSubject}
                   initialGrade={teachingInitialGrade}
                   teachers={teachers}
-                  showTeacherFilter={
-                    currentTeacher.role === "admin" ||
-                    currentTeacher.role === "academic" ||
-                    currentTeacher.role === "deputy"
-                  }
-                  currentUserRole={currentTeacher.role}
+                  showTeacherFilter={hasAnyRole(currentTeacher, ["admin", "academic", "deputy"])}
+                  currentUserRole={getUserRoles(currentTeacher)}
                   currentTeacherId={currentTeacher.id}
                   systemAcademicYear={systemAcademicYear}
                   systemSemester={systemSemester}
@@ -3101,13 +3131,8 @@ export default function App() {
               teachers={teachers}
               records={records}
               currentTeacher={currentTeacher}
-              onDeleteTeacher={async (id) => {
-                 setTeacherToDelete(id);
-              }}
-              onUpdateTeacher={async (id, updates) => {
-                 const tRef = doc(db, 'teachers', id);
-                 await setDoc(tRef, updates, { merge: true });
-              }}
+              onDeleteTeacher={handleDeleteTeacher}
+              onUpdateTeacher={handleUpdateTeacher}
             />
           </div>
         ) : null}
@@ -3130,13 +3155,13 @@ export default function App() {
           allTeachers={teachers}
           teacher={
             teachers.find((t) => t.id === activePlanPrintPreview.teacherId) ||
-            (currentTeacher?.role === "teacher" || currentTeacher?.role === "special_teacher"
+            (hasAnyRole(currentTeacher, ["teacher", "special_teacher"])
               ? currentTeacher
               : DEFAULT_TEACHER)
           }
           academicHead={
-            teachers.find((t) => t.role === "academic" || t.role === "deputy" || t.role === "admin") ||
-            ((currentTeacher?.role === "academic" || currentTeacher?.role === "deputy" || currentTeacher?.role === "admin") ? currentTeacher : null)
+            teachers.find((t) => hasAnyRole(t, ["academic", "deputy", "admin"])) ||
+            (hasAnyRole(currentTeacher, ["academic", "deputy", "admin"]) ? currentTeacher : null)
           }
           currentUser={currentTeacher}
           onUpdatePlan={(updated: any) => {
@@ -3301,6 +3326,46 @@ export default function App() {
                 </div>
               </div>
 
+              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-2">
+                <div className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-violet-500" />
+                  บทบาทและสิทธิ์การใช้งานของคุณ ({getUserRoles(currentTeacher).length} บทบาท)
+                </div>
+                {(() => {
+                  const allRoles = getUserRoles(currentTeacher);
+                  const primaryDef = getRoleDefinition(allRoles[0]);
+                  const secondaryRoles = allRoles.slice(1);
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-slate-500">บทบาทหลัก:</span>
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-bold border ${primaryDef.badgeStyle}`}
+                        >
+                          {primaryDef.label}
+                        </span>
+                      </div>
+                      {secondaryRoles.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-bold text-slate-500">บทบาทรอง:</span>
+                          {secondaryRoles.map((r) => {
+                            const def = getRoleDefinition(r);
+                            return (
+                              <span
+                                key={r}
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-bold border border-dashed ${def.badgeStyle}`}
+                              >
+                                {def.label}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1">
@@ -3372,7 +3437,7 @@ export default function App() {
                 />
               </div>
 
-              {(currentTeacher?.role === "teacher" || currentTeacher?.role === "special_teacher") && (
+              {hasAnyRole(currentTeacher, ["teacher", "special_teacher"]) && (
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1 flex items-center gap-1">
                     <School className="h-3.5 w-3.5 text-slate-400" />
@@ -3397,7 +3462,7 @@ export default function App() {
               )}
 
               {/* ปรับแต่งโลโก้โรงเรียน (School Logo Setup Panel) */}
-              {currentTeacher?.role === "admin" && (
+              {hasRole(currentTeacher, "admin") && (
                 <div className="bg-slate-50 border border-slate-200/60 p-4 rounded-xl space-y-3">
                   <span className="text-[11px] font-black text-slate-700 flex items-center gap-1.5">
                     <School className="h-4 w-4 text-pink-600 animate-pulse" />
@@ -3694,7 +3759,7 @@ export default function App() {
       />
 
       {/* Resigned / Inactive Students Modal (Admin Only) */}
-      {currentTeacher.role === 'admin' && (
+      {hasRole(currentTeacher, 'admin') && (
         <ResignedStudentsModal
           isOpen={showResignedStudentsModal}
           onClose={() => setShowResignedStudentsModal(false)}

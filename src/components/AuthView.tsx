@@ -80,6 +80,7 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
           affiliation: 'กลุ่มสาระการเรียนรู้',
           displayName: email.trim().split('@')[0],
           role: 'teacher',
+          roles: ['teacher'],
           hasSeeded: true
         };
         await setDoc(docRef, fallbackTeacher);
@@ -105,6 +106,7 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
           affiliation: 'ฝ่ายบริหาร',
           displayName: 'Admin (Offline)',
           role: 'admin' as 'admin',
+          roles: ['admin'] as ('admin')[],
           hasSeeded: true
         };
         setSuccessMsg('เข้าสู่ระบบสำเร็จ (โหมดออฟไลน์สำหรับผู้ดูแลระบบ)');
@@ -128,6 +130,7 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
             affiliation: 'ฝ่ายบริหาร',
             displayName: 'Admin',
             role: 'admin' as const,
+            roles: ['admin' as const],
             hasSeeded: true
           };
           await setDoc(doc(db, 'teachers', uid), adminTeacher);
@@ -234,6 +237,7 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
         affiliation: resolvedAffiliation,
         displayName: displayName.trim(),
         role: regRole,
+        roles: [regRole],
         hasSeeded: true
       };
 
@@ -323,7 +327,8 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
             phoneNumber: '089-765-4321',
             affiliation: 'กลุ่มสาระวิทยาศาสตร์และเทคโนโลยี',
             displayName: 'ครูปิยรัตน์ (Teacher Piyarat)',
-            role: 'teacher'
+            role: 'teacher',
+            roles: ['teacher']
           };
           await setDoc(doc(db, 'teachers', uid), demoTeacher);
           setSuccessMsg(`จัดเตรียมและเข้าใช้บัญชีคัดเลือก (ครูผู้สอน) สําเร็จ`);
@@ -347,6 +352,7 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
           affiliation: 'กลุ่มสาระวิทยาศาสตร์และเทคโนโลยี',
           displayName: 'ครูปิยรัตน์ (Teacher Piyarat)',
           role: 'teacher',
+          roles: ['teacher'],
           hasSeeded: true
         };
         setSuccessMsg(`เข้าสู่ระบบบัญชีสาธิต (โหมดออฟไลน์/ไม่มีเครือข่าย) สำหรับครูผู้สอน เรียบร้อย!`);

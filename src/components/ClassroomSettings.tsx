@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ClassroomConfig, Teacher, Student, GRADE_LEVELS } from '../types';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { hasAnyRole } from '../lib/roleUtils';
 import { Plus, Edit2, Trash2, Save, X, AlertCircle, Users, BookOpen, RefreshCw } from 'lucide-react';
 
 interface ClassroomSettingsProps {
@@ -37,7 +38,7 @@ export const ClassroomSettings: React.FC<ClassroomSettingsProps> = ({ students, 
 
   // Auto-initialize if empty
   useEffect(() => {
-    if (hasLoaded && classrooms.length === 0 && !isInitializing && (currentTeacher.role === 'admin' || currentTeacher.role === 'academic')) {
+    if (hasLoaded && classrooms.length === 0 && !isInitializing && hasAnyRole(currentTeacher, ['admin', 'academic'])) {
       const autoSeed = async () => {
         setIsInitializing(true);
         try {
@@ -74,7 +75,7 @@ export const ClassroomSettings: React.FC<ClassroomSettingsProps> = ({ students, 
       };
       autoSeed();
     }
-  }, [hasLoaded, classrooms.length, currentTeacher.role]);
+  }, [hasLoaded, classrooms.length, currentTeacher.role, currentTeacher.roles?.join(',')]);
 
   const handleSave = async () => {
     if (!formData.name || !formData.baseLevel) {
@@ -168,7 +169,7 @@ export const ClassroomSettings: React.FC<ClassroomSettingsProps> = ({ students, 
   };
 
   // Only allow admin or academic to edit
-  const canEdit = currentTeacher.role === 'admin' || currentTeacher.role === 'academic';
+  const canEdit = hasAnyRole(currentTeacher, ['admin', 'academic']);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden max-w-5xl mx-auto">

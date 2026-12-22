@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { collection, query, onSnapshot, addDoc, getDocs, where, doc, setDoc, getDoc } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { Teacher, PDRecord, Student, KindergartenAssessment, CompetencyAssessment } from '../types';
+import { hasAnyRole } from '../lib/roleUtils';
 import { ShieldCheck, GraduationCap, BookOpen, FileText, Bell, Search, AlertCircle, CheckCircle2, TrendingUp, Target, Award, Users, Activity, Layers, ClipboardList, PieChart, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface Props {
@@ -509,7 +510,7 @@ export function SARMonitoringDashboard({ teachers, students: allStudents, system
   
   const overallCompleteness = Math.round((std1Completeness + std2Completeness + std3Completeness) / 3);
 
-  if (currentTeacher.role !== 'admin' && currentTeacher.role !== 'academic' && currentTeacher.role !== 'deputy') {
+  if (!hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy'])) {
     return (
       <div className="bg-white p-8 rounded-2xl border border-rose-100 text-center">
         <AlertCircle className="h-12 w-12 text-rose-400 mx-auto mb-4" />

@@ -3,6 +3,7 @@ import { LessonPlan, SUBJECTS, GRADE_LEVELS, Teacher, LessonRecord } from "../ty
 import { addDoc, collection, doc, updateDoc } from 'firebase/firestore';
 import { useAvailableSubjects } from '../hooks/useAvailableSubjects';
 import { db } from '../lib/firebase';
+import { roleInputHasAny } from '../lib/roleUtils';
 import {
   Search,
   Scale,
@@ -29,7 +30,7 @@ interface LessonPlanListProps {
   records?: LessonRecord[]; // added for comparison
   teachers?: Teacher[];
   showTeacherFilter?: boolean;
-  currentUserRole?: string;
+  currentUserRole?: string | string[];
   currentTeacherId?: string;
   systemAcademicYear?: string;
   systemSemester?: string;
@@ -376,23 +377,10 @@ export function LessonPlanList({
                             const isApproved = plan.status === "approved";
               const isRejected = plan.status === "rejected";
 
-              let canEdit = false;
-              let canDelete = false;
-
-              if (currentUserRole === "admin") {
-                canEdit = true;
-                canDelete = true;
-              } else if (
-                currentUserRole === "academic" ||
-                currentUserRole === "deputy"
-              ) {
-                canEdit = true;
-              } else {
-                if ((isOwner || isCoTeacher) && !isApproved) {
-                  canEdit = true;
-                  canDelete = isOwner; // Only owner can delete
-                }
-              }
+              const isAdminRole = roleInputHasAny(currentUserRole, ["admin"]);
+              const isAcademicOrDeputy = roleInputHasAny(currentUserRole, ["academic", "deputy"]);
+              const canEdit = isAdminRole || isAcademicOrDeputy || ((isOwner || isCoTeacher) && !isApproved);
+              const canDelete = isAdminRole || (isOwner && !isApproved);
 
               return (
                 <div

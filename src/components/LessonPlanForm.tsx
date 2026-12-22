@@ -31,6 +31,7 @@ import { db } from '../lib/firebase';
 
 import { AttachmentManager } from './AttachmentManager';
 import { formatThaiDate } from '../lib/dateUtils';
+import { hasAnyRole, roleInputHasAny } from '../lib/roleUtils';
 
 
 
@@ -49,7 +50,7 @@ export function LessonPlanForm({
   onSave: (plan: Omit<LessonPlan, "id" | "createdAt" | "updatedAt">) => void;
   initialPlan?: LessonPlan | null;
   onCancel?: () => void;
-  currentUserRole?: string;
+  currentUserRole?: string | string[];
   currentUserName?: string;
   systemAcademicYear: string;
   systemSemester: string;
@@ -320,7 +321,7 @@ export function LessonPlanForm({
       return;
     }
 
-    const isApproverSave = (currentUserRole === "academic" || currentUserRole === "admin" || currentUserRole === "deputy") && initialPlan;
+    const isApproverSave = roleInputHasAny(currentUserRole, ["academic", "admin", "deputy"]) && initialPlan;
     
     // Determine the status. If a teacher edits a rejected plan, automatically resubmit it.
     let currentStatus = isApproverSave ? status : (initialPlan ? initialPlan.status : "draft");
@@ -716,11 +717,11 @@ export function LessonPlanForm({
             
             {showCoTeacherDropdown && (
               <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto p-2 flex flex-col gap-1">
-                {teachers.filter(t => t.id !== teacherId && ['teacher', 'special_teacher', 'academic', 'deputy', 'admin'].includes(t.role || '')).length === 0 ? (
+                {teachers.filter(t => t.id !== teacherId && hasAnyRole(t, ['teacher', 'special_teacher', 'academic', 'deputy', 'admin'])).length === 0 ? (
                   <p className="text-[10px] text-center text-slate-500 p-2">ไม่มีครูท่านอื่นในระบบ</p>
                 ) : (
                   teachers
-                    .filter(t => t.id !== teacherId && ['teacher', 'special_teacher', 'academic', 'deputy', 'admin'].includes(t.role || ''))
+                    .filter(t => t.id !== teacherId && hasAnyRole(t, ['teacher', 'special_teacher', 'academic', 'deputy', 'admin']))
                     .map(t => {
                       const isSelected = coTeachers.includes(t.id);
                       return (
@@ -1357,9 +1358,7 @@ export function LessonPlanForm({
 
         <div className="flex justify-between items-center gap-3 pt-4 border-t border-slate-100 flex-wrap">
           <div>
-            {(currentUserRole === "admin" ||
-              currentUserRole === "academic" ||
-              currentUserRole === "deputy") &&
+            {roleInputHasAny(currentUserRole, ["admin", "academic", "deputy"]) &&
               initialPlan && (
                 <div className="flex items-center gap-3">
                   {initialPlan.status !== "approved" ? (
@@ -1418,7 +1417,7 @@ export function LessonPlanForm({
               )}
           </div>
           {/* Approval Section for Academic Head / Admin */}
-          {(currentUserRole === "academic" || currentUserRole === "admin" || currentUserRole === "deputy") && initialPlan && (
+          {roleInputHasAny(currentUserRole, ["academic", "admin", "deputy"]) && initialPlan && (
             <div className="bg-slate-50/50 rounded-2xl p-6 border border-slate-200">
               <h3 className="text-sm font-black text-slate-700 flex items-center gap-2 mb-4">
                 <Check className="h-4 w-4" />

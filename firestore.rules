@@ -9,16 +9,34 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/teachers/$(uid)).data;
     }
 
+    function isValidRole(r) {
+      return r in ['teacher', 'special_teacher', 'academic', 'deputy', 'admin', 'discipline', 'staff'];
+    }
+
+    function isValidRolesList(roles) {
+      return roles is list
+        && roles.size() >= 1
+        && roles.size() <= 7
+        && roles.hasOnly(['teacher', 'special_teacher', 'academic', 'deputy', 'admin', 'discipline', 'staff']);
+    }
+
+    function userHasAnyRole(allowedRoles) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+        && (
+          getTeacherProfile(request.auth.uid).role in allowedRoles
+          ||
+          ('roles' in getTeacherProfile(request.auth.uid)
+            && getTeacherProfile(request.auth.uid).roles is list
+            && getTeacherProfile(request.auth.uid).roles.hasAny(allowedRoles))
+        );
+    }
+
     function isAcademic() {
       return isSignedIn() 
         && (
           request.auth.token.email == 'piyarat.bct@gmail.com'
-          ||
-          (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
-            && (getTeacherProfile(request.auth.uid).role == 'academic' 
-                || getTeacherProfile(request.auth.uid).role == 'deputy'
-                || getTeacherProfile(request.auth.uid).role == 'admin'
-                || getTeacherProfile(request.auth.uid).role == 'discipline'))
+          || userHasAnyRole(['academic', 'deputy', 'admin', 'discipline'])
         );
     }
 
@@ -26,14 +44,7 @@ service cloud.firestore {
       return isSignedIn() 
         && (
           request.auth.token.email == 'piyarat.bct@gmail.com'
-          ||
-          (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
-            && (getTeacherProfile(request.auth.uid).role == 'academic' 
-                || getTeacherProfile(request.auth.uid).role == 'deputy'
-                || getTeacherProfile(request.auth.uid).role == 'admin'
-                || getTeacherProfile(request.auth.uid).role == 'discipline'
-                || getTeacherProfile(request.auth.uid).role == 'staff'
-                || getTeacherProfile(request.auth.uid).role == 'teacher'))
+          || userHasAnyRole(['academic', 'deputy', 'admin', 'discipline', 'staff', 'teacher'])
         );
     }
 
@@ -41,9 +52,7 @@ service cloud.firestore {
       return isSignedIn() 
         && (
           request.auth.token.email == 'piyarat.bct@gmail.com'
-          ||
-          (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
-            && getTeacherProfile(request.auth.uid).role == 'admin')
+          || userHasAnyRole(['admin'])
         );
     }
 
@@ -51,10 +60,7 @@ service cloud.firestore {
       return isSignedIn()
         && (
           request.auth.token.email == 'piyarat.bct@gmail.com'
-          ||
-          (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
-            && (getTeacherProfile(request.auth.uid).role == 'admin'
-                || getTeacherProfile(request.auth.uid).role == 'academic'))
+          || userHasAnyRole(['admin', 'academic'])
         );
     }
 
@@ -62,13 +68,7 @@ service cloud.firestore {
       return isSignedIn()
         && (
           request.auth.token.email == 'piyarat.bct@gmail.com'
-          ||
-          (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
-            && (getTeacherProfile(request.auth.uid).role == 'teacher'
-                || getTeacherProfile(request.auth.uid).role == 'special_teacher'
-                || getTeacherProfile(request.auth.uid).role == 'academic'
-                || getTeacherProfile(request.auth.uid).role == 'deputy'
-                || getTeacherProfile(request.auth.uid).role == 'admin'))
+          || userHasAnyRole(['teacher', 'special_teacher', 'academic', 'deputy', 'admin'])
         );
     }
 
@@ -76,11 +76,7 @@ service cloud.firestore {
       return isSignedIn()
         && (
           request.auth.token.email == 'piyarat.bct@gmail.com'
-          ||
-          (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
-            && (getTeacherProfile(request.auth.uid).role == 'academic'
-                || getTeacherProfile(request.auth.uid).role == 'deputy'
-                || getTeacherProfile(request.auth.uid).role == 'admin'))
+          || userHasAnyRole(['academic', 'deputy', 'admin'])
         );
     }
 
@@ -113,16 +109,26 @@ service cloud.firestore {
                     && request.resource.data.email is string
                     && request.resource.data.thaiName is string
                     && request.resource.data.thaiName.size() <= 200
-                    && (request.resource.data.role == 'teacher' 
-                        || request.resource.data.role == 'special_teacher'
-                        || request.resource.data.role == 'academic' 
-                        || request.resource.data.role == 'deputy' 
-                        || request.resource.data.role == 'discipline'
-                        || request.resource.data.role == 'staff'
-                        || request.resource.data.role == 'admin');
-      allow update: if isSignedIn() && (request.auth.uid == teacherId || isAdmin())
+                    && isValidRole(request.resource.data.role)
+                    && (!('roles' in request.resource.data) || isValidRolesList(request.resource.data.roles))
+                    && (
+                      request.auth.token.email == 'piyarat.bct@gmail.com'
+                      || (
+                        request.resource.data.role != 'admin'
+                        && (!('roles' in request.resource.data) || !('admin' in request.resource.data.roles))
+                      )
+                    );
+      allow update: if isSignedIn()
                     && request.resource.data.email == resource.data.email
-                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'email']) || isAdmin());
+                    && (!('role' in request.resource.data) || isValidRole(request.resource.data.role))
+                    && (!('roles' in request.resource.data) || isValidRolesList(request.resource.data.roles))
+                    && (
+                      isAdmin()
+                      || (request.auth.uid == teacherId
+                          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'roles', 'email']))
+                      || (userHasAnyRole(['academic', 'deputy'])
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['homeroomClass', 'coHomeroomClass']))
+                    );
       
       allow delete: if isSignedIn() && (request.auth.uid == teacherId || isAdmin());
     }
@@ -228,8 +234,7 @@ service cloud.firestore {
       allow update, delete: if isSignedIn() && (
         resource.data.teacherId == request.auth.uid 
         || isAdmin()
-        || (exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
-             && getTeacherProfile(request.auth.uid).role == 'discipline')
+        || userHasAnyRole(['discipline'])
       );
     }
     

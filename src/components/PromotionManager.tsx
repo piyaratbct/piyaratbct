@@ -7,6 +7,7 @@ import {
 import { writeBatch, doc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { Student, GRADE_LEVELS, Teacher } from '../types';
+import { hasAnyRole } from '../lib/roleUtils';
 import { usePromotionEvaluations, StudentPromotionWarning, PromotionCriteriaConfig } from '../hooks/usePromotionEvaluations';
 import { PromotionWarningModal } from './PromotionWarningModal';
 
@@ -33,7 +34,7 @@ export const PromotionManager: React.FC<{
   const [strictEnforcement, setStrictEnforcement] = useState<boolean>(true);
   const [showCriteriaSettings, setShowCriteriaSettings] = useState<boolean>(false);
 
-  const canManage = Boolean(currentTeacher && (currentTeacher.role === 'admin' || currentTeacher.role === 'academic' || currentTeacher.role === 'deputy'));
+  const canManage = hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy']);
 
   // Active students in the selected grade
   const classStudents = useMemo(() => 

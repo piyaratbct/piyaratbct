@@ -11,6 +11,15 @@ export interface AppNotification {
   createdAt: string;
 }
 
+export type UserRole =
+  | 'teacher'
+  | 'special_teacher'
+  | 'academic'
+  | 'deputy'
+  | 'admin'
+  | 'discipline'
+  | 'staff';
+
 export interface Teacher {
   id: string;
   email: string;
@@ -22,7 +31,8 @@ export interface Teacher {
   displayName: string;
   photoURL?: string; // profile picture from Firebase Storage
   password?: string;
-  role?: 'teacher' | 'special_teacher' | 'academic' | 'deputy' | 'admin' | 'discipline' | 'staff';
+  role?: UserRole;
+  roles?: UserRole[];
   hasSeeded?: boolean;
   lastActiveAt?: string;
   homeroomClass?: string;

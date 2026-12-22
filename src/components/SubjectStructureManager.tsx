@@ -1,17 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { collection, query, getDocs, doc, setDoc, deleteDoc, orderBy } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { SchoolSubject, GRADE_LEVELS } from '../types';
+import { SchoolSubject, GRADE_LEVELS, SUBJECTS } from '../types';
+import { roleInputHasAny } from '../lib/roleUtils';
 import { BookOpen, Plus, Edit, Trash2, Loader2, Save, X, ChevronDown, ChevronRight, Layers, Percent } from 'lucide-react';
 
 interface SubjectStructureManagerProps {
-  currentUserRole?: string;
+  currentUserRole?: string | string[];
 }
 
-import { SUBJECTS } from '../types';
-
 export const SubjectStructureManager: React.FC<SubjectStructureManagerProps> = ({ currentUserRole = 'teacher' }) => {
-  const canEdit = currentUserRole === "admin" || currentUserRole === "academic" || currentUserRole === "deputy" || currentUserRole === "staff";
+  const canEdit = roleInputHasAny(currentUserRole, ['admin', 'academic', 'deputy', 'staff']);
   
   const [subjects, setSubjects] = useState<SchoolSubject[]>([]);
   const [isLoading, setIsLoading] = useState(true);

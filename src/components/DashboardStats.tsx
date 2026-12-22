@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { collection, query, getDocs, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { LessonRecord, SUBJECTS, Teacher, TeacherSchedule, PERIODS } from '../types';
+import { hasAnyRole } from '../lib/roleUtils';
 import { BookOpen, GraduationCap, Calendar, Clock, BarChart3, Presentation, Bell, CalendarDays } from 'lucide-react';
 
 interface DashboardStatsProps {
@@ -124,7 +125,7 @@ export function DashboardStats({ records, currentTeacher, teachers, systemSemest
   const pendingApprovals = records.filter(r => r.teacherSigned && !r.deptHeadApproved);
   
   const pendingCount = pendingApprovals.length;
-  const isAcademic = currentTeacher?.role && (currentTeacher.role === 'admin' || currentTeacher.role === 'academic' || currentTeacher.role === 'deputy');
+  const isAcademic = hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy']);
 
   const pendingTeachers = Array.from(
     new Set(

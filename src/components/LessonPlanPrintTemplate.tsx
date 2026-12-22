@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { LessonPlan, Teacher } from "../types";
+import { hasAnyRole } from "../lib/roleUtils";
 import { Printer, X, Edit3, Save, XCircle } from "lucide-react";
 import { SignaturePadModal } from "./PrintTemplate";
 import {
@@ -182,9 +183,7 @@ export function LessonPlanPrintTemplate({
             )}
 
           {currentUser &&
-            (currentUser.role === "admin" ||
-              currentUser.role === "academic" ||
-              currentUser.role === "deputy") &&
+            hasAnyRole(currentUser, ["admin", "academic", "deputy"]) &&
             onUpdatePlan && (
               <>
                 {plan.status !== "approved" ? (

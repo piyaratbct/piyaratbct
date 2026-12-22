@@ -5,6 +5,7 @@ import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, delete
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { formatThaiMonthYear, formatThaiDate } from '../lib/dateUtils';
+import { hasAnyRole } from '../lib/roleUtils';
 import { DisciplineSemesterReportPrintTemplate } from './DisciplineSemesterReportPrintTemplate';
 
 
@@ -603,7 +604,7 @@ export function DisciplineModule({
                       )}
                     </div>
                     <div className="flex gap-2">
-                      {(currentTeacher.id === incident.teacherId || currentTeacher.role === 'admin' || currentTeacher.role === 'discipline') && (
+                      {(currentTeacher.id === incident.teacherId || hasAnyRole(currentTeacher, ['admin', 'discipline'])) && (
                         <>
                           <button 
                             onClick={() => handleEdit(incident)}

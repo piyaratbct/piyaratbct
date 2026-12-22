@@ -3,6 +3,7 @@ import { Calendar as CalendarIcon, Clock, MapPin, ChevronLeft, ChevronRight, Boo
 import { collection, query, orderBy, getDocs, addDoc, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { Teacher, Student, GRADE_LEVELS } from '../types';
+import { hasAnyRole } from '../lib/roleUtils';
 import { CheckSquare, Square } from 'lucide-react';
 import { EventAttendanceModal } from './EventAttendanceModal';
 
@@ -51,7 +52,7 @@ export function SchoolEventCalendar({ currentTeacher, students = [] }: SchoolEve
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [viewMode, setViewMode] = useState<'grid' | 'timeline'>('grid');
 
-  const canManageEvents = currentTeacher?.role === 'admin' || currentTeacher?.role === 'academic';
+  const canManageEvents = hasAnyRole(currentTeacher, ['admin', 'academic']);
 
   const fetchData = async () => {
     setIsLoading(true);

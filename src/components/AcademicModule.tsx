@@ -27,6 +27,7 @@ import { FileSpreadsheet, FileText } from "lucide-react";
 import { Teacher } from "../types";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { getUserRoles, hasAnyRole } from "../lib/roleUtils";
 import { useEffect } from "react";
 
 interface AcademicModuleProps {
@@ -45,7 +46,7 @@ export const AcademicModule: React.FC<AcademicModuleProps> = ({
   teachers,
 }) => {
   const students = React.useMemo(() => allStudents.filter(s => s.status === 'active' || !s.status), [allStudents]);
-  const canManagePromotion = currentTeacher?.role === 'admin' || currentTeacher?.role === 'academic' || currentTeacher?.role === 'deputy';
+  const canManagePromotion = hasAnyRole(currentTeacher, ['admin', 'academic', 'deputy']);
   const [activeTab, setActiveTab] = useState<"calendar" | "settings" | "staff" | "schedule" | "promotion" | "curriculum" | "eportfolio" | "classrooms">("calendar");
   const [upcomingEventCount, setUpcomingEventCount] = useState(0);
 
@@ -278,7 +279,7 @@ export const AcademicModule: React.FC<AcademicModuleProps> = ({
       
       
       {activeTab === "curriculum" && (
-        <CurriculumManager currentUserRole={currentTeacher.role} students={students} systemSemester={systemSemester} systemAcademicYear={systemAcademicYear} />
+        <CurriculumManager currentUserRole={getUserRoles(currentTeacher)} students={students} systemSemester={systemSemester} systemAcademicYear={systemAcademicYear} />
       )}
     </div>
   );

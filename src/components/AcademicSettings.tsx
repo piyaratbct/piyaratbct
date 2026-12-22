@@ -4,6 +4,7 @@ import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { Settings, Save, AlertCircle, Plus, Trash2, Calendar } from "lucide-react";
 import { Teacher, SchoolHoliday } from "../types";
 import { useAvailableSubjects } from "../hooks/useAvailableSubjects";
+import { getUserRoleLabels, hasAnyRole } from "../lib/roleUtils";
 
 interface AcademicSettingsProps {
   currentTeacher: Teacher;
@@ -26,10 +27,8 @@ export const AcademicSettings: React.FC<AcademicSettingsProps> = ({ currentTeach
   const availableSubjects = useAvailableSubjects();
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
-  const canEdit = 
-    currentTeacher.role === "admin" || 
-    currentTeacher.role === "academic" || 
-    currentTeacher.role === "deputy" ||
+  const canEdit =
+    hasAnyRole(currentTeacher, ["admin", "academic", "deputy"]) ||
     currentTeacher.email === "piyarat.bct@gmail.com";
 
   // Load config/school ONCE on initial mount so local state changes aren't overwritten
@@ -181,7 +180,7 @@ export const AcademicSettings: React.FC<AcademicSettingsProps> = ({ currentTeach
           <div className="p-4 rounded-xl flex items-start sm:items-center gap-3 bg-amber-50 text-amber-900 border border-amber-200 text-sm">
             <AlertCircle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5 sm:mt-0" />
             <div>
-              <span className="font-bold">โหมดดูข้อมูลอย่างเดียว (Read-only):</span> สิทธิ์การใช้งานปัจจุบันของคุณคือ <strong>{currentTeacher.role || 'teacher'}</strong> ไม่สามารถแก้ไขการตั้งค่าหรือเปลี่ยนภาคเรียนของโรงเรียนได้ (สงวนสิทธิ์เฉพาะผู้ดูแลระบบ Admin หรือฝ่ายวิชาการ)
+              <span className="font-bold">โหมดดูข้อมูลอย่างเดียว (Read-only):</span> สิทธิ์การใช้งานปัจจุบันของคุณคือ <strong>{getUserRoleLabels(currentTeacher)}</strong> ไม่สามารถแก้ไขการตั้งค่าหรือเปลี่ยนภาคเรียนของโรงเรียนได้ (สงวนสิทธิ์เฉพาะผู้ดูแลระบบ Admin หรือฝ่ายวิชาการ)
             </div>
           </div>
         )}

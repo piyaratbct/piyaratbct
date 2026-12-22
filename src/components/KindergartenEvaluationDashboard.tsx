@@ -5,6 +5,7 @@ import {
   KindergartenAssessment, 
   CurriculumSubject 
 } from '../types';
+import { isRestrictedSpecialTeacher } from '../lib/roleUtils';
 import { 
   Award, 
   Sparkles, 
@@ -134,7 +135,7 @@ export const KindergartenEvaluationDashboard: React.FC<KindergartenEvaluationDas
       const now = new Date().toISOString();
       const currentStudent = students.find(s => s.id === assessment.studentId);
       
-      if (currentTeacher?.role !== 'special_teacher' && currentStudent && (newWeight !== currentStudent.weight || newHeight !== currentStudent.height)) {
+      if (!isRestrictedSpecialTeacher(currentTeacher) && currentStudent && (newWeight !== currentStudent.weight || newHeight !== currentStudent.height)) {
         try {
           await updateDoc(doc(db, 'students', currentStudent.id), {
             ...(newWeight !== undefined ? { weight: newWeight } : {}),
