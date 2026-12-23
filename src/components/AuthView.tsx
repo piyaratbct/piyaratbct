@@ -4,6 +4,7 @@ import { BookOpen, UserPlus, LogIn, Award, Building2, Phone, User, Mail, ShieldC
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { ParentAdmissionModal } from './ParentAdmissionModal';
+import { useSchoolConfig } from '../contexts/SchoolConfigContext';
 import { 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword,
@@ -22,6 +23,8 @@ interface AuthViewProps {
 }
 
 export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: AuthViewProps) {
+  const { schoolName, schoolNameEn, customLogo: configCustomLogo } = useSchoolConfig();
+  const resolvedLogo = customLogo || configCustomLogo;
   const [showParentAdmissionModal, setShowParentAdmissionModal] = useState(false);
   const [isLoginTab, setIsLoginTab] = useState(true);
   const [email, setEmail] = useState('');
@@ -373,10 +376,10 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Brand Logo & Name */}
         <div className="flex flex-col items-center justify-center">
-          {customLogo ? (
+          {resolvedLogo ? (
             <div className="h-20 w-20 bg-white rounded-2xl flex items-center justify-center border border-sky-100 shadow-md transform hover:rotate-3 transition duration-300 overflow-hidden p-1.5 shrink-0">
               <img 
-                src={customLogo} 
+                src={resolvedLogo} 
                 alt="School Logo" 
                 loading="eager"
                 decoding="async"
@@ -396,8 +399,10 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
             ระบบสารสนเทศเพื่อการจัดการสถานศึกษา
           </p>
           <div className="mt-4 text-center">
-            <h2 className="text-base font-bold text-slate-700">โรงเรียนศิริมงคลศึกษา บางบัวทอง</h2>
-            <h3 className="text-[10px] font-bold text-pink-600 bg-pink-50 px-2 py-1 rounded-md inline-block border border-pink-100 uppercase tracking-wide mt-1">Sirimongkolsuksa Bangbuathong School</h3>
+            <h2 className="text-base font-bold text-slate-700">{schoolName}</h2>
+            {schoolNameEn && (
+              <h3 className="text-[10px] font-bold text-pink-600 bg-pink-50 px-2 py-1 rounded-md inline-block border border-pink-100 uppercase tracking-wide mt-1">{schoolNameEn}</h3>
+            )}
           </div>
         </div>
       </div>
@@ -800,7 +805,7 @@ export function AuthView({ onLogin, customLogo, systemAcademicYear = '2569' }: A
         isOpen={showParentAdmissionModal}
         onClose={() => setShowParentAdmissionModal(false)}
         systemAcademicYear={systemAcademicYear}
-        customLogo={customLogo}
+        customLogo={resolvedLogo}
       />
     </div>
   );

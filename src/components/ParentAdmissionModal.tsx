@@ -22,6 +22,7 @@ import { AdmissionRecord, Address } from '../types';
 import { collection, addDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { AdmissionPrintTemplate } from './AdmissionPrintTemplate';
+import { useSchoolConfig } from '../contexts/SchoolConfigContext';
 
 interface ParentAdmissionModalProps {
   isOpen: boolean;
@@ -60,6 +61,8 @@ export const ParentAdmissionModal: React.FC<ParentAdmissionModalProps> = ({
   systemAcademicYear = '2569',
   customLogo
 }) => {
+  const { schoolName, customLogo: configCustomLogo } = useSchoolConfig();
+  const resolvedLogo = customLogo || configCustomLogo;
   const targetYear = String(Number(systemAcademicYear) + 1);
 
   const [thaiDb, setThaiDb] = useState<any[]>([]);
@@ -665,9 +668,9 @@ export const ParentAdmissionModal: React.FC<ParentAdmissionModalProps> = ({
           <div className="absolute top-0 right-0 w-80 h-80 bg-white/10 rounded-full blur-2xl -translate-y-1/2 translate-x-1/3"></div>
           
           <div className="flex items-center gap-4 relative z-10">
-            {customLogo ? (
+            {resolvedLogo ? (
               <div className="h-14 w-14 rounded-2xl bg-white p-1 shadow-md flex items-center justify-center shrink-0">
-                <img src={customLogo} alt="School Logo" className="h-full w-full object-contain" />
+                <img src={resolvedLogo} alt="School Logo" className="h-full w-full object-contain" />
               </div>
             ) : (
               <div className="h-13 w-13 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center shadow-inner shrink-0">
@@ -685,7 +688,7 @@ export const ParentAdmissionModal: React.FC<ParentAdmissionModalProps> = ({
                 ใบสมัครเข้าเรียนออนไลน์ (สำหรับผู้ปกครอง)
               </h2>
               <p className="text-xs text-emerald-100 mt-0.5">
-                โรงเรียนศิริมงคลศึกษา บางบัวทอง — กรอกข้อมูลได้ทันทีโดยไม่ต้องสมัครสมาชิก
+                {schoolName} — กรอกข้อมูลได้ทันทีโดยไม่ต้องสมัครสมาชิก
               </p>
             </div>
           </div>

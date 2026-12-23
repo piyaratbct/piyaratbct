@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from "react";
 import { db, handleFirestoreError, OperationType } from "../lib/firebase";
 import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
-import { Settings, Save, AlertCircle, Plus, Trash2, Calendar } from "lucide-react";
+import { Settings, Save, AlertCircle, Plus, Trash2, Calendar, Upload, RotateCcw, School, Loader2, CheckCircle2 } from "lucide-react";
 import { Teacher, SchoolHoliday } from "../types";
 import { useAvailableSubjects } from "../hooks/useAvailableSubjects";
 import { getUserRoleLabels, hasAnyRole } from "../lib/roleUtils";
+import {
+  DEFAULT_SCHOOL_NAME,
+  DEFAULT_SCHOOL_NAME_EN,
+  useSchoolConfig,
+} from "../contexts/SchoolConfigContext";
 
 interface AcademicSettingsProps {
   currentTeacher: Teacher;
@@ -19,9 +24,18 @@ export const AcademicSettings: React.FC<AcademicSettingsProps> = ({ currentTeach
   const [passingGrade, setPassingGrade] = useState<number>(50);
   const [holidays, setHolidays] = useState<SchoolHoliday[]>([]);
   const [schoolName, setSchoolName] = useState<string>("");
+  const [schoolNameEn, setSchoolNameEn] = useState<string>("");
   const [schoolSubDistrict, setSchoolSubDistrict] = useState<string>("");
   const [schoolDistrict, setSchoolDistrict] = useState<string>("");
   const [schoolProvince, setSchoolProvince] = useState<string>("");
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+
+  const {
+    logoUrl,
+    customLogo,
+    uploadSchoolLogo,
+    resetSchoolLogo,
+  } = useSchoolConfig();
   
   const [isProcessing, setIsProcessing] = useState(false);
   const availableSubjects = useAvailableSubjects();
@@ -41,6 +55,7 @@ export const AcademicSettings: React.FC<AcademicSettingsProps> = ({ currentTeach
           isInitialLoad = false;
           const data = docSnap.data();
           if (data.schoolName !== undefined) setSchoolName(data.schoolName);
+          if (data.schoolNameEn !== undefined) setSchoolNameEn(data.schoolNameEn);
           if (data.schoolSubDistrict !== undefined) setSchoolSubDistrict(data.schoolSubDistrict);
           if (data.schoolDistrict !== undefined) setSchoolDistrict(data.schoolDistrict);
           if (data.schoolProvince !== undefined) setSchoolProvince(data.schoolProvince);
@@ -133,10 +148,11 @@ export const AcademicSettings: React.FC<AcademicSettingsProps> = ({ currentTeach
       setMessage(null);
       
       await setDoc(doc(db, "config", "school"), {
-        schoolName,
-        schoolSubDistrict,
-        schoolDistrict,
-        schoolProvince,
+        schoolName: schoolName.trim(),
+        schoolNameEn: schoolNameEn.trim(),
+        schoolSubDistrict: schoolSubDistrict.trim(),
+        schoolDistrict: schoolDistrict.trim(),
+        schoolProvince: schoolProvince.trim(),
         systemAcademicYear: academicYear,
         systemSemester: semester,
         totalLearningDays: totalLearningDays,
@@ -194,16 +210,164 @@ export const AcademicSettings: React.FC<AcademicSettingsProps> = ({ currentTeach
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 border-b border-slate-100 pb-8">
+        {/* Unified School Branding & Identity Section */}
+        <div className="mb-8 border-b border-slate-100 pb-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-2">ชื่อโรงเรียน</label>
+              <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
+                <School className="h-5 w-5 text-indigo-600" />
+                อัตลักษณ์ ชื่อโรงเรียน และตราสัญลักษณ์ (School Branding)
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                ตั้งค่าครั้งเดียวที่นี่ ระบบจะอัปเดตชื่อโรงเรียนและโลโก้ให้อัตโนมัติทั้งหน้าเข้าสู่ระบบ แถบเมนู ฟอร์มรับสมัคร และเอกสารพิมพ์ PDF ทุกฉบับ
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg w-fit shrink-0">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              ซิงก์ทั้งระบบอัตโนมัติ
+            </span>
+          </div>
+
+          {/* School Logo Manager */}
+          <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-5">
+            <div className="h-24 w-24 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center p-2 shrink-0 relative overflow-hidden">
+              <img
+                src={logoUrl}
+                alt="ตราสัญลักษณ์โรงเรียน"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-contain"
+              />
+              {isUploadingLogo && (
+                <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
+                  <Loader2 className="h-6 w-6 text-indigo-600 animate-spin" />
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 text-center sm:text-left space-y-2">
+              <div>
+                <div className="text-sm font-bold text-slate-800 flex items-center justify-center sm:justify-start gap-2">
+                  <span>ตราสัญลักษณ์โรงเรียน (School Logo)</span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                      customLogo
+                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    {customLogo ? 'ใช้โลโก้กำหนดเอง' : 'ใช้โลโก้ตั้งต้น'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  แนะนำไฟล์ PNG พื้นหลังโปร่งใส หรือ JPG/WebP ทรงสี่เหลี่ยมจัตุรัส (ระบบจะปรับขนาดและบันทึกขึ้นคลาวด์ทันที)
+                </p>
+              </div>
+
+              {canEdit && (
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                  <label
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs ${
+                      isUploadingLogo
+                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                        : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                    }`}
+                  >
+                    {isUploadingLogo ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    <span>{isUploadingLogo ? 'กำลังอัปโหลด...' : 'อัปโหลดโลโก้ใหม่'}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      disabled={isUploadingLogo}
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        try {
+                          setIsUploadingLogo(true);
+                          setMessage(null);
+                          await uploadSchoolLogo(file);
+                          setMessage({
+                            type: 'success',
+                            text: 'อัปเดตตราสัญลักษณ์โรงเรียนเรียบร้อยแล้ว มีผลทันทีทั้งระบบและเอกสารพิมพ์ PDF',
+                          });
+                          setTimeout(() => setMessage(null), 4000);
+                        } catch (err) {
+                          console.error('Error uploading school logo:', err);
+                          setMessage({
+                            type: 'error',
+                            text: 'ไม่สามารถอัปโหลดโลโก้โรงเรียนได้ กรุณาลองใหม่อีกครั้ง',
+                          });
+                        } finally {
+                          setIsUploadingLogo(false);
+                        }
+                      }}
+                    />
+                  </label>
+
+                  {customLogo && (
+                    <button
+                      type="button"
+                      disabled={isUploadingLogo}
+                      onClick={async () => {
+                        try {
+                          setIsUploadingLogo(true);
+                          setMessage(null);
+                          await resetSchoolLogo();
+                          setMessage({
+                            type: 'success',
+                            text: 'คืนค่าตราสัญลักษณ์โรงเรียนเป็นค่าตั้งต้นเรียบร้อยแล้ว',
+                          });
+                          setTimeout(() => setMessage(null), 4000);
+                        } catch (err) {
+                          console.error('Error resetting school logo:', err);
+                          setMessage({
+                            type: 'error',
+                            text: 'ไม่สามารถคืนค่าโลโก้ได้ กรุณาลองใหม่อีกครั้ง',
+                          });
+                        } finally {
+                          setIsUploadingLogo(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 transition-colors"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>คืนค่าโลโก้ตั้งต้น</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* School Name & Address Inputs */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">ชื่อโรงเรียน (ภาษาไทย)</label>
               <input
                 type="text"
                 value={schoolName}
                 onChange={e => setSchoolName(e.target.value)}
                 disabled={!canEdit || isProcessing}
                 className="w-full px-4 py-2 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-violet-500 disabled:bg-slate-50"
-                placeholder="ระบุชื่อโรงเรียน"
+                placeholder={`เช่น ${DEFAULT_SCHOOL_NAME}`}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">
+                ชื่อโรงเรียน (ภาษาอังกฤษ) <span className="text-xs font-normal text-slate-400">(ไม่บังคับ)</span>
+              </label>
+              <input
+                type="text"
+                value={schoolNameEn}
+                onChange={e => setSchoolNameEn(e.target.value)}
+                disabled={!canEdit || isProcessing}
+                className="w-full px-4 py-2 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-violet-500 disabled:bg-slate-50"
+                placeholder={`เช่น ${DEFAULT_SCHOOL_NAME_EN}`}
               />
             </div>
             <div>
@@ -228,7 +392,7 @@ export const AcademicSettings: React.FC<AcademicSettingsProps> = ({ currentTeach
                 placeholder="ระบุเขตหรืออำเภอ"
               />
             </div>
-            <div>
+            <div className="md:col-span-2">
               <label className="block text-sm font-bold text-slate-700 mb-2">จังหวัด</label>
               <input
                 type="text"
@@ -240,6 +404,7 @@ export const AcademicSettings: React.FC<AcademicSettingsProps> = ({ currentTeach
               />
             </div>
           </div>
+        </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="space-y-6">
             <div>

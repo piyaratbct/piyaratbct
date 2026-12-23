@@ -6,8 +6,10 @@ import { SchoolLogo } from './PrintTemplate';
 import { formatThaiDateTime } from '../lib/dateUtils';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { useSchoolConfig } from '../contexts/SchoolConfigContext';
 
 export const AdmissionPrintTemplate: React.FC<{ record: AdmissionRecord, onClose: () => void }> = ({ record, onClose }) => {
+  const { schoolName, schoolNameEn } = useSchoolConfig();
   const contentRef = useRef<HTMLDivElement>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
@@ -276,9 +278,17 @@ export const AdmissionPrintTemplate: React.FC<{ record: AdmissionRecord, onClose
           
           <div ref={contentRef} className="bg-white shadow-sm border border-slate-200 print:border-none print:shadow-none origin-top mx-auto relative print:w-full print:h-auto print:min-h-0 print:m-0 print:p-0" style={{ maxWidth: '210mm', minHeight: '297mm', padding: '12mm 15mm' }}>
             {/* Header */}
-            <div className="flex justify-between items-start mb-2 border-b-2 border-slate-800 pb-4">
-              <SchoolLogo className="h-16 w-16" />
-              <div className="text-right">
+            <div className="flex justify-between items-start gap-4 mb-2 border-b-2 border-slate-800 pb-4">
+              <div className="flex items-center gap-3">
+                <SchoolLogo className="h-16 w-16 shrink-0" />
+                <div>
+                  <p className="text-base font-black text-slate-900 leading-tight">{schoolName}</p>
+                  {schoolNameEn && (
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">{schoolNameEn}</p>
+                  )}
+                </div>
+              </div>
+              <div className="text-right shrink-0">
                 <h1 className="text-2xl font-black text-slate-900 mb-1">ใบสมัครเข้าเรียน</h1>
                 <p className="text-slate-600 font-bold mb-2">เอกสารสำหรับการรับนักเรียนใหม่</p>
                 <div className="inline-block px-3 py-1 bg-slate-100 border border-slate-300 rounded text-sm font-bold text-slate-700">

@@ -52,6 +52,11 @@ import {
   PortfolioPrintModal,
   PortfolioStudentProfile,
 } from './PortfolioPrintModal';
+import {
+  useSchoolConfig,
+  DEFAULT_SCHOOL_NAME,
+  DEFAULT_SCHOOL_NAME_EN,
+} from '../contexts/SchoolConfigContext';
 
 interface StudentPortfolioTabProps {
   student: PortfolioStudentProfile;
@@ -202,9 +207,25 @@ export const StudentPortfolioTab: React.FC<StudentPortfolioTabProps> = ({
     }, 3500);
   };
 
-  const theme = getPortfolioTheme(template.themeColor);
+  const { schoolName, schoolNameEn, logoUrl } = useSchoolConfig();
+
+  const effectiveTemplate = useMemo<SchoolPortfolioTemplate>(() => {
+    const isDefaultTh =
+      !template.schoolNameTh?.trim() ||
+      template.schoolNameTh.trim() === DEFAULT_SCHOOL_NAME;
+    const isDefaultEn =
+      !template.schoolNameEn?.trim() ||
+      template.schoolNameEn.trim().toUpperCase() === DEFAULT_SCHOOL_NAME_EN.toUpperCase();
+    return {
+      ...template,
+      schoolNameTh: isDefaultTh ? schoolName : template.schoolNameTh,
+      schoolNameEn: isDefaultEn ? schoolNameEn : template.schoolNameEn,
+    };
+  }, [template, schoolName, schoolNameEn]);
+
+  const theme = getPortfolioTheme(effectiveTemplate.themeColor);
   const emblemSrc =
-    template.customEmblemUrl || customLogo || DEFAULT_SCHOOL_EMBLEM_URL;
+    effectiveTemplate.customEmblemUrl || customLogo || logoUrl;
   const fullName = `${student.firstName} ${student.lastName}`.trim();
 
   const enabledSections = useMemo(
@@ -326,7 +347,7 @@ export const StudentPortfolioTab: React.FC<StudentPortfolioTabProps> = ({
               {template.coverTitleTh} — {fullName}
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              ใช้เท็มเพลตมาตรฐานของ {template.schoolNameTh}
+              ใช้เท็มเพลตมาตรฐานของ {effectiveTemplate.schoolNameTh}
             </p>
           </div>
 
@@ -457,13 +478,13 @@ export const StudentPortfolioTab: React.FC<StudentPortfolioTabProps> = ({
                 )}
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-[11px] uppercase tracking-[0.14em] opacity-80 leading-snug">
-                    {template.schoolNameEn || 'SCHOOL PORTFOLIO TEMPLATE'}
+                    {effectiveTemplate.schoolNameEn || 'SCHOOL PORTFOLIO TEMPLATE'}
                   </p>
                   <h4 className="text-base font-bold leading-snug">
-                    {template.schoolNameTh}
+                    {effectiveTemplate.schoolNameTh}
                   </h4>
                   <p className="text-xs opacity-90 leading-snug">
-                    {template.coverTitleTh} · ปีการศึกษา {systemAcademicYear}
+                    {effectiveTemplate.coverTitleTh} · ปีการศึกษา {systemAcademicYear}
                   </p>
                 </div>
               </div>
@@ -896,7 +917,7 @@ export const StudentPortfolioTab: React.FC<StudentPortfolioTabProps> = ({
       <PortfolioTemplateModal
         isOpen={showTemplateModal}
         onClose={() => setShowTemplateModal(false)}
-        template={template}
+        template={effectiveTemplate}
         currentTeacher={currentTeacher || null}
         customLogo={customLogo}
         onSaved={(updated) => {
@@ -913,7 +934,7 @@ export const StudentPortfolioTab: React.FC<StudentPortfolioTabProps> = ({
         }}
         studentId={student.id}
         studentName={fullName}
-        template={template}
+        template={effectiveTemplate}
         currentTeacher={currentTeacher || null}
         defaultAcademicYear={systemAcademicYear}
         defaultSemester={systemSemester}
@@ -937,7 +958,7 @@ export const StudentPortfolioTab: React.FC<StudentPortfolioTabProps> = ({
         isOpen={showPrintModal}
         onClose={() => setShowPrintModal(false)}
         student={student}
-        template={template}
+        template={effectiveTemplate}
         entries={entries}
         customLogo={customLogo}
         defaultAcademicYear={systemAcademicYear}

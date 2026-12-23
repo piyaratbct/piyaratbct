@@ -9,6 +9,7 @@ import {
   PrintHeader,
   PrintSignatureBox,
 } from "./PDFPrintHelper";
+import { useSchoolConfig } from "../contexts/SchoolConfigContext";
 
 interface SubjectScorePrintTemplateProps {
   students: Student[];
@@ -35,6 +36,7 @@ export const SubjectScorePrintTemplate: React.FC<SubjectScorePrintTemplateProps>
   attendanceStats,
   onClose,
 }) => {
+    const { schoolName } = useSchoolConfig();
     const [academicHead, setAcademicHead] = useState<string>("................................................");
 
   useEffect(() => {
@@ -313,7 +315,7 @@ export const SubjectScorePrintTemplate: React.FC<SubjectScorePrintTemplateProps>
               
               <div className="flex justify-center gap-4 border-b border-slate-200 pb-1 min-w-[320px]">
                 <span className="font-semibold text-slate-600">สถานศึกษา</span>
-                <span className="text-indigo-700 font-medium">โรงเรียนศิริมงคลศึกษา บางบัวทอง</span>
+                <span className="text-indigo-700 font-medium">{schoolName}</span>
               </div>
             </div>
           </div>

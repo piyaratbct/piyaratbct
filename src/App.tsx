@@ -38,6 +38,7 @@ import { EvaluationModule } from "./components/EvaluationModule";
 import { UserManagementModule } from "./components/UserManagementModule";
 import { SARMonitoringDashboard } from "./components/SARMonitoringDashboard";
 import { PrintTemplate, SchoolLogo } from "./components/PrintTemplate";
+import { useSchoolConfig, DEFAULT_SCHOOL_NAME } from "./contexts/SchoolConfigContext";
 import { LessonPlanPrintTemplate } from "./components/LessonPlanPrintTemplate";
 import { AdminMonitoringDashboard } from "./components/AdminMonitoringDashboard";
 import { SchoolEventCalendar } from "./components/SchoolEventCalendar";
@@ -264,17 +265,17 @@ export default function App() {
   const [selectedDashboardTeacherId, setSelectedDashboardTeacherId] =
     useState<string>("all");
 
-  // Custom School Logo States & Camera Capture (instantly preloaded from local storage)
-  const [customLogo, setCustomLogo] = useState<string | null>(() => {
-    return safeLocalStorage.getItem("lessonlog_custom_logo") || null;
-  });
-  const [isUploadingLogo, setIsUploadingLogo] = useState<boolean>(false);
+  // Centralized School Branding (shared real-time across entire app & print templates)
+  const {
+    schoolName,
+    shortSchoolName,
+    schoolNameEn,
+    rawSchoolName,
+    customLogo,
+  } = useSchoolConfig();
+  const isDefaultSchoolName = !rawSchoolName.trim() || rawSchoolName.trim() === DEFAULT_SCHOOL_NAME;
   const [systemAcademicYear, setSystemAcademicYear] = useState<string>("2569");
   const [systemSemester, setSystemSemester] = useState<string>("1");
-  const [isCameraActive, setIsCameraActive] = useState(false);
-  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const videoRef = React.useRef<HTMLVideoElement | null>(null);
 
   // Dashboard Lock Passcode States
   const [isDashboardUnlocked, setIsDashboardUnlocked] = useState(false);
@@ -385,12 +386,6 @@ export default function App() {
       setAuthLoading(false);
     }
 
-    // Load custom logo
-    const savedLogo = safeLocalStorage.getItem("lessonlog_custom_logo");
-    if (savedLogo) {
-      setCustomLogo(savedLogo);
-    }
-
     // Listen for safety-wrapper alerts to block SecurityError in sandboxed iframe environments
     const handleSafeAlert = (event: Event) => {
       const customEv = event as CustomEvent<{ message: string }>;
@@ -408,7 +403,7 @@ export default function App() {
     };
     window.addEventListener("app-custom-toast", handleCustomToast);
 
-    // Real-time dynamic subscription to shared school config doc (e.g., customLogo, systemAcademicYear, systemSemester)
+    // Real-time dynamic subscription to shared school config doc (systemAcademicYear, systemSemester, term dates)
     let unsubConfig = () => {};
     if (db) {
       try {
@@ -417,9 +412,6 @@ export default function App() {
           (snapshot) => {
             if (snapshot.exists()) {
               const data = snapshot.data();
-              if (data && data.customLogo !== undefined) {
-                setCustomLogo(data.customLogo);
-              }
               if (data && data.systemAcademicYear) {
                 setSystemAcademicYear(data.systemAcademicYear);
               }
@@ -961,181 +953,6 @@ export default function App() {
     setPAffiliation(t.affiliation || "");
     setPDisplayName(t.displayName || "");
     setPPassword("");
-  };
-
-  // Camera Capture Control Effect
-  useEffect(() => {
-    if (isCameraActive) {
-      let activeStream: MediaStream | null = null;
-      if (
-        typeof navigator === "undefined" ||
-        !navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia
-      ) {
-        setCameraError(
-          "เบราว์เซอร์หรือสภาพแวดล้อมระบบของคุณไม่สนับสนุนการใช้งานกล้องถ่ายรูป",
-        );
-        return;
-      }
-      navigator.mediaDevices
-        .getUserMedia({
-          video: {
-            facingMode: "environment",
-            width: { ideal: 480 },
-            height: { ideal: 480 },
-          },
-          audio: false,
-        })
-        .then((stream) => {
-          activeStream = stream;
-          setCameraStream(stream);
-          setCameraError(null);
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        })
-        .catch((err) => {
-          console.error("Camera capture error:", err);
-          setCameraError(
-            "ไม่สามารถเปิดใช้งานกล้องได้กรุณาตรวจสอบสิทธิ์การใช้งานกล้องในเบราว์เซอร์",
-          );
-        });
-
-      return () => {
-        if (activeStream) {
-          activeStream.getTracks().forEach((track) => track.stop());
-        }
-      };
-    }
-  }, [isCameraActive]);
-
-  const stopCamera = () => {
-    if (cameraStream) {
-      cameraStream.getTracks().forEach((track) => track.stop());
-      setCameraStream(null);
-    }
-    setIsCameraActive(false);
-  };
-
-  const capturePhoto = async () => {
-    if (!videoRef.current) return;
-    try {
-      const video = videoRef.current;
-      const canvas = document.createElement("canvas");
-      const rawSize = Math.min(video.videoWidth || 480, video.videoHeight || 480);
-      const targetSize = Math.min(rawSize, 480); // Max 480x480 for fast loading
-      canvas.width = targetSize;
-      canvas.height = targetSize;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        setIsUploadingLogo(true);
-        // Crop center to square
-        const sx = (video.videoWidth - rawSize) / 2;
-        const sy = (video.videoHeight - rawSize) / 2;
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(video, sx, sy, rawSize, rawSize, 0, 0, targetSize, targetSize);
-        
-        // Prefer WebP for superior speed and size
-        canvas.toBlob(async (blob) => {
-          if (!blob) {
-            setIsUploadingLogo(false);
-            return;
-          }
-          try {
-            const isWebP = blob.type === "image/webp";
-            const ext = isWebP ? "webp" : "jpg";
-            const storageRef = ref(storage, `school_assets/logo_${Date.now()}_camera.${ext}`);
-            const uploadResult = await uploadBytes(storageRef, blob, {
-              contentType: blob.type || "image/jpeg",
-              cacheControl: "public, max-age=31536000, immutable"
-            });
-            const downloadUrl = await getDownloadURL(uploadResult.ref);
-            
-            setCustomLogo(downloadUrl);
-            safeLocalStorage.setItem("lessonlog_custom_logo", downloadUrl);
-            
-            await setDoc(
-              doc(db, "config", "school"),
-              { customLogo: downloadUrl },
-              { merge: true },
-            );
-          } catch (err) {
-             console.error("Failed to upload captured logo:", err);
-             setCameraError("เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ");
-          } finally {
-             setIsUploadingLogo(false);
-             stopCamera();
-          }
-        }, "image/webp", 0.85);
-      } else {
-        stopCamera();
-      }
-    } catch (err) {
-      console.error("Failed to capture image from camera:", err);
-      setCameraError("ไม่สามารถจับภาพได้กรุณาทดลองบันทึกใหม่อีกครั้ง");
-      setIsUploadingLogo(false);
-    }
-  };
-
-  const handleLogoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setIsUploadingLogo(true);
-      
-      // Auto-compress image to lightweight WebP (max 480px, ~40-60KB) before uploading
-      const compressed = await compressImageFile(file, {
-        maxDimension: 480,
-        maxSizeMB: 0.1,
-        quality: 0.85,
-        preferWebP: true
-      });
-
-      const ext = compressed.contentType === 'image/webp' ? 'webp' : 'jpg';
-      const storageRef = ref(storage, `school_assets/logo_${Date.now()}.${ext}`);
-      const uploadResult = await uploadBytes(storageRef, compressed.blob, {
-        contentType: compressed.contentType,
-        cacheControl: "public, max-age=31536000, immutable"
-      });
-      const downloadUrl = await getDownloadURL(uploadResult.ref);
-      
-      setCustomLogo(downloadUrl);
-      safeLocalStorage.setItem("lessonlog_custom_logo", downloadUrl);
-      
-      await setDoc(
-        doc(db, "config", "school"),
-        { customLogo: downloadUrl },
-        { merge: true },
-      );
-      
-    } catch (err) {
-      console.error("Failed to upload logo:", err);
-      alert("เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ กรุณาลองใหม่อีกครั้ง");
-    } finally {
-      setIsUploadingLogo(false);
-    }
-  };
-
-  const handleClearCustomLogo = async () => {
-    if (customLogo && customLogo.includes('firebasestorage.googleapis.com')) {
-      try {
-        const storageRef = ref(storage, customLogo);
-        await deleteObject(storageRef);
-      } catch (err) {
-        console.warn("Failed to delete old logo from storage:", err);
-      }
-    }
-    setCustomLogo(null);
-    safeLocalStorage.removeItem("lessonlog_custom_logo");
-    setDoc(
-      doc(db, "config", "school"),
-      { customLogo: null },
-      { merge: true },
-    ).catch((err) => {
-      console.error("Failed to clear custom logo in Firestore:", err);
-    });
   };
 
   const handleLogin = (teacher: Teacher) => {
@@ -1839,25 +1656,31 @@ export default function App() {
                   <span className="text-sm sm:text-base font-black text-slate-800 tracking-tight font-sans">
                     LessonLog <span className="hidden sm:inline">- ระบบสารสนเทศเพื่อการจัดการสถานศึกษา</span>
                   </span>
-                  <span className="text-[8px] bg-pink-50 text-pink-600 px-1 py-0.5 rounded font-black border border-pink-100 font-mono scale-90">
-                    SMBS
-                  </span>
+                  {isDefaultSchoolName && (
+                    <span className="text-[8px] bg-pink-50 text-pink-600 px-1 py-0.5 rounded font-black border border-pink-100 font-mono scale-90">
+                      SMBS
+                    </span>
+                  )}
                 </div>
                 <div className="hidden sm:flex flex-col mt-0.5 items-start">
                   <span className="text-[11px] font-bold text-slate-500">
-                    โรงเรียนศิริมงคลศึกษา บางบัวทอง
+                    {schoolName}
                   </span>
-                  <span className="text-[9px] font-semibold text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100 uppercase tracking-wider mt-0.5">
-                    Sirimongkolsuksa Bangbuathong School
-                  </span>
+                  {schoolNameEn && (
+                    <span className="text-[9px] font-semibold text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100 uppercase tracking-wider mt-0.5">
+                      {schoolNameEn}
+                    </span>
+                  )}
                 </div>
                 <div className="sm:hidden flex flex-col mt-0.5 items-start">
                   <span className="text-[10px] font-bold text-slate-500 block">
-                    ศิริมงคลศึกษา บางบัวทอง
+                    {shortSchoolName}
                   </span>
-                  <span className="text-[8px] font-semibold text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100 uppercase tracking-wide block mt-0.5">
-                    Sirimongkolsuksa Bangbuathong School
-                  </span>
+                  {schoolNameEn && (
+                    <span className="text-[8px] font-semibold text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100 uppercase tracking-wide block mt-0.5">
+                      {schoolNameEn}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -3461,86 +3284,6 @@ export default function App() {
                 </div>
               )}
 
-              {/* ปรับแต่งโลโก้โรงเรียน (School Logo Setup Panel) */}
-              {hasRole(currentTeacher, "admin") && (
-                <div className="bg-slate-50 border border-slate-200/60 p-4 rounded-xl space-y-3">
-                  <span className="text-[11px] font-black text-slate-700 flex items-center gap-1.5">
-                    <School className="h-4 w-4 text-pink-600 animate-pulse" />
-                    ปรับแต่งตราสัญลักษณ์โรงเรียน (School Logo)
-                  </span>
-                  <p className="text-[10px] text-slate-500 leading-normal">
-                    กำหนดภาพตราสัญลักษณ์ที่จะใช้สำหรับใบรายงาน PDF
-                    และแท็บด้านบนของครู สามารถกดจับภาพจากกล้องถ่ายรูปได้โดยตรง
-                    หรืออัปโหลดไฟล์
-                  </p>
-
-                  <div className="flex flex-col sm:flex-row items-center gap-4 bg-white p-3 rounded-xl border border-slate-100 shadow-xs">
-                    <div className="h-16 w-16 bg-slate-50 rounded-xl flex items-center justify-center border border-slate-150 overflow-hidden relative group shrink-0 shadow-inner">
-                      {customLogo ? (
-                        <>
-                          <img
-                            src={customLogo}
-                            alt="Custom school logo"
-                            loading="lazy"
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-contain p-1"
-                          />
-                          <span className="absolute bottom-0 inset-x-0 bg-indigo-900/90 text-white text-[8px] text-center font-bold py-0.5 pointer-events-none scale-90">
-                            ตรากำหนดเอง
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <SchoolLogo className="h-12 w-12" />
-                          <span className="absolute bottom-0 inset-x-0 bg-pink-600/90 text-white text-[8px] text-center font-black py-0.5 pointer-events-none scale-90">
-                            ตราเริ่มต้น
-                          </span>
-                        </>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5 flex-1 w-full text-left">
-                      <span className="text-[10px] font-bold text-slate-500 block">
-                        ตัวเลือกปรับเปลี่ยนตราสัญลักษณ์:
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setIsCameraActive(true)}
-                          className="flex-1 sm:flex-none flex items-center justify-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[10px] px-3 py-1.5 rounded-lg transition"
-                        >
-                          <Camera className="h-3 w-3" />
-                          จับภาพจากกล้อง
-                        </button>
-
-                        <label className="flex-1 sm:flex-none flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer transition">
-                          <Upload className="h-3 w-3" />
-                          อัปโหลดรูปภาพ
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleLogoFileUpload}
-                            className="hidden"
-                          />
-                        </label>
-
-                        {customLogo && (
-                          <button
-                            type="button"
-                            onClick={handleClearCustomLogo}
-                            className="flex-1 sm:flex-none flex items-center justify-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] px-3 py-1.5 rounded-lg border border-rose-200 transition"
-                          >
-                            <RotateCcw className="h-3 w-3" />
-                            กู้คืนตราเดิม
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               <div className="pt-3 border-t border-slate-150 flex justify-end gap-2.5">
                 <button
                   type="button"
@@ -3557,77 +3300,6 @@ export default function App() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* 4.3. Interactive Camera Capture Sub-Modal/Overlay */}
-      {isCameraActive && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex flex-col justify-center items-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full overflow-hidden shadow-2xl p-6 text-center space-y-5 animate-in fade-in zoom-in-95 duration-150">
-            <div className="space-y-1">
-              <h3 className="font-extrabold text-sm text-white flex items-center justify-center gap-2">
-                <Camera className="h-4.5 w-4.5 text-indigo-400 animate-pulse" />
-                ถ่ายภาพโลโก้ / ตราสัญลักษณ์สด
-              </h3>
-              <p className="text-[10px] text-slate-400 text-center leading-normal">
-                เพื่อความกึ่งกลางและภาพออกมาสวยงาม
-                โปรดปรับตราสัญลักษณ์ให้อยู่ในกรอบเป้าเล็ง
-              </p>
-            </div>
-
-            {/* Video Canvas Scanning Stage */}
-            <div className="relative aspect-square w-full max-w-[240px] mx-auto bg-black rounded-2xl overflow-hidden border border-slate-700/80">
-              {/* Scanning laser line animation */}
-              <div className="absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-indigo-405 to-transparent top-0 animate-[scan_2.5s_ease-in-out_infinite] z-20 shadow-[0_0_8px_rgba(99,102,241,1)]" />
-
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-              />
-
-              {/* Aim alignment grids */}
-              <div className="absolute inset-4 border-2 border-dashed border-indigo-400/40 rounded-full pointer-events-none flex items-center justify-center">
-                <div className="w-10 h-10 border border-dashed border-indigo-400/60 rounded-full" />
-              </div>
-
-              {cameraError && (
-                <div className="absolute inset-0 bg-slate-950/90 flex flex-col justify-center items-center p-4 space-y-3">
-                  <ShieldAlert className="h-8 w-8 text-rose-500 animate-[bounce_1s_infinite]" />
-                  <p className="text-[10px] text-rose-400 font-bold text-center leading-normal">
-                    {cameraError}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Capture controls */}
-            <div className="flex justify-center gap-3">
-              <button
-                type="button"
-                onClick={stopCamera}
-                className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-755 text-slate-300 font-extrabold text-[11px] rounded-xl border border-slate-700 active:scale-95 transition"
-              >
-                ยกเลิก
-              </button>
-
-              <button
-                type="button"
-                disabled={!!cameraError || isUploadingLogo}
-                onClick={capturePhoto}
-                className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:pointer-events-none text-white font-extrabold text-[11px] rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-              >
-                {isUploadingLogo ? (
-                  <span className="h-3 w-3 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                ) : (
-                  <div className="h-2 w-2 rounded-full bg-white animate-ping" />
-                )}
-                {isUploadingLogo ? 'กำลังบันทึก...' : 'ถ่ายคู่รูปตรา'}
-              </button>
-            </div>
           </div>
         </div>
       )}

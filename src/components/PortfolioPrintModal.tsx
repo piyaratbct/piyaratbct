@@ -15,6 +15,7 @@ import {
   getPortfolioTheme,
   getRoleDisplayLabel,
 } from '../lib/portfolioDefaults';
+import { useSchoolConfig } from '../contexts/SchoolConfigContext';
 
 export interface PortfolioStudentProfile {
   id: string;
@@ -58,6 +59,7 @@ export const PortfolioPrintModal: React.FC<PortfolioPrintModalProps> = ({
   customLogo,
   defaultAcademicYear = '2568',
 }) => {
+  const { logoUrl } = useSchoolConfig();
   const [selectedYear, setSelectedYear] = useState<string>('all');
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportProgress, setExportProgress] = useState<string>('');
@@ -141,7 +143,7 @@ export const PortfolioPrintModal: React.FC<PortfolioPrintModalProps> = ({
   if (!isOpen) return null;
 
   const theme = getPortfolioTheme(template.themeColor);
-  const emblemUrl = template.customEmblemUrl || customLogo || DEFAULT_SCHOOL_EMBLEM_URL;
+  const emblemUrl = template.customEmblemUrl || customLogo || logoUrl;
   const fullName = `${student.firstName} ${student.lastName}`.trim();
   const displayYear =
     selectedYear === 'all'

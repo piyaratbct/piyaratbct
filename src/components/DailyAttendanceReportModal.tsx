@@ -5,6 +5,7 @@ import { Student, Teacher, AttendanceSession, GRADE_LEVELS } from '../types';
 import { Printer, X, Calendar, Users, UserCheck, UserX, AlertCircle, AlertTriangle, Phone, RefreshCw, LayoutTemplate } from 'lucide-react';
 import { PDFPrintHelper, PrintPageContainer, PrintHeader, PrintSignatureBox } from './PDFPrintHelper';
 import { SchoolLogo } from './PrintTemplate';
+import { useSchoolConfig } from '../contexts/SchoolConfigContext';
 
 interface DailyAttendanceReportModalProps {
   initialDate?: string;
@@ -82,44 +83,29 @@ export const DailyAttendanceReportModal: React.FC<DailyAttendanceReportModalProp
   const [showAbsentList, setShowAbsentList] = useState<boolean>(true);
   const [showSignatures, setShowSignatures] = useState<boolean>(true);
   
+  const {
+    schoolNameWithPrefix,
+    schoolSubDistrict: cfgSubDistrict,
+    schoolDistrict: cfgDistrict,
+    schoolProvince: cfgProvince,
+  } = useSchoolConfig();
+
   const [loading, setLoading] = useState<boolean>(true);
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
-  const [schoolInfo, setSchoolInfo] = useState<{
-    name: string;
-    subDistrict: string;
-    district: string;
-    province: string;
-    affiliation: string;
-  }>({
-    name: 'โรงเรียนศิริมงคลศึกษา บางบัวทอง',
-    subDistrict: 'บางบัวทอง',
-    district: 'บางบัวทอง',
-    province: 'นนทบุรี',
-    affiliation: 'สำนักงานคณะกรรมการส่งเสริมการศึกษาเอกชน'
-  });
+  const [schoolAffiliation, setSchoolAffiliation] = useState<string>(
+    'สำนักงานคณะกรรมการส่งเสริมการศึกษาเอกชน'
+  );
 
-  // Helper to ensure school name has 'โรงเรียน' prefix
-  const formatSchoolName = (name?: string) => {
-    if (!name) return 'โรงเรียนศิริมงคลศึกษา บางบัวทอง';
-    const trimmed = name.trim();
-    if (trimmed.startsWith('โรงเรียน')) return trimmed;
-    return `โรงเรียน${trimmed}`;
-  };
-
-  // Load school info
+  // Load optional affiliation from school config
   useEffect(() => {
     const fetchSchoolConfig = async () => {
       try {
         const snap = await getDoc(doc(db, 'config', 'school'));
         if (snap.exists()) {
           const d = snap.data();
-          setSchoolInfo({
-            name: formatSchoolName(d.schoolName),
-            subDistrict: d.schoolSubDistrict || 'บางบัวทอง',
-            district: d.schoolDistrict || 'บางบัวทอง',
-            province: d.schoolProvince || 'นนทบุรี',
-            affiliation: d.schoolAffiliation || 'สำนักงานคณะกรรมการส่งเสริมการศึกษาเอกชน'
-          });
+          if (typeof d.schoolAffiliation === 'string' && d.schoolAffiliation.trim()) {
+            setSchoolAffiliation(d.schoolAffiliation.trim());
+          }
         }
       } catch (err) {
         console.error('Error fetching school config:', err);
@@ -127,6 +113,17 @@ export const DailyAttendanceReportModal: React.FC<DailyAttendanceReportModalProp
     };
     fetchSchoolConfig();
   }, []);
+
+  const schoolInfo = useMemo(
+    () => ({
+      name: schoolNameWithPrefix,
+      subDistrict: cfgSubDistrict || 'บางบัวทอง',
+      district: cfgDistrict || 'บางบัวทอง',
+      province: cfgProvince || 'นนทบุรี',
+      affiliation: schoolAffiliation,
+    }),
+    [schoolNameWithPrefix, cfgSubDistrict, cfgDistrict, cfgProvince, schoolAffiliation]
+  );
 
   // Fetch attendance sessions for selected date
   const fetchSessions = async () => {
@@ -551,7 +548,7 @@ export const DailyAttendanceReportModal: React.FC<DailyAttendanceReportModalProp
             แบบรายงานสถิตินักเรียนและการมาเรียนประจำวัน
           </h1>
           <h2 className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
-            {formatSchoolName(schoolInfo.name)}
+            {schoolInfo.name}
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
             {schoolInfo.affiliation} ต.{schoolInfo.subDistrict} อ.{schoolInfo.district} จ.{schoolInfo.province}

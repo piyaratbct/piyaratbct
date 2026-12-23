@@ -31,6 +31,7 @@ import {
   PORTFOLIO_THEME_MAP,
   getPortfolioTheme,
 } from '../lib/portfolioDefaults';
+import { useSchoolConfig } from '../contexts/SchoolConfigContext';
 
 interface PortfolioTemplateModalProps {
   isOpen: boolean;
@@ -55,6 +56,7 @@ export const PortfolioTemplateModal: React.FC<PortfolioTemplateModalProps> = ({
   customLogo,
   onSaved,
 }) => {
+  const { schoolName, schoolNameEn, logoUrl } = useSchoolConfig();
   const [draft, setDraft] = useState<SchoolPortfolioTemplate>(template);
   const [activePanel, setActivePanel] = useState<'identity' | 'sections'>('identity');
   const [saving, setSaving] = useState(false);
@@ -77,7 +79,7 @@ export const PortfolioTemplateModal: React.FC<PortfolioTemplateModalProps> = ({
   if (!isOpen) return null;
 
   const theme = getPortfolioTheme(draft.themeColor);
-  const emblemSrc = draft.customEmblemUrl || customLogo || DEFAULT_SCHOOL_EMBLEM_URL;
+  const emblemSrc = draft.customEmblemUrl || customLogo || logoUrl;
 
   const handleMoveSection = (index: number, direction: -1 | 1) => {
     const target = index + direction;
@@ -134,6 +136,8 @@ export const PortfolioTemplateModal: React.FC<PortfolioTemplateModalProps> = ({
   const handleResetDefault = () => {
     setDraft({
       ...DEFAULT_SCHOOL_PORTFOLIO_TEMPLATE,
+      schoolNameTh: schoolName,
+      schoolNameEn: schoolNameEn,
       sections: DEFAULT_SCHOOL_PORTFOLIO_TEMPLATE.sections.map((s) => ({ ...s })),
     });
     setConfirmReset(false);

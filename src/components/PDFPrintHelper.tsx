@@ -2,6 +2,7 @@ import React, { useState, useEffect, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
 import { SchoolLogo } from "./PrintTemplate";
+import { useSchoolConfig } from "../contexts/SchoolConfigContext";
 
 interface PDFPrintHelperProps {
   layout?: 'portrait' | 'landscape';
@@ -243,28 +244,33 @@ export const PrintHeader = ({
   subtitle?: ReactNode;
   className?: string;
   isCompact?: boolean;
-}) => (
-  <div
-    className={`flex flex-col items-center text-center ${isCompact ? "mb-3" : "mb-6"} relative ${className}`}
-  >
-    <div className="absolute top-0 left-0 hidden sm:block print:block">
-      <SchoolLogo className={`${isCompact ? "h-12 w-12" : "h-16 w-16"} text-[#e54a93] drop-shadow-sm`} />
+}) => {
+  const { schoolName, schoolNameEn } = useSchoolConfig();
+  return (
+    <div
+      className={`flex flex-col items-center text-center ${isCompact ? "mb-3" : "mb-6"} relative ${className}`}
+    >
+      <div className="absolute top-0 left-0 hidden sm:block print:block">
+        <SchoolLogo className={`${isCompact ? "h-12 w-12" : "h-16 w-16"} text-[#e54a93] drop-shadow-sm`} />
+      </div>
+      <div className="sm:hidden print:hidden mb-2">
+        <SchoolLogo className={`${isCompact ? "h-10 w-10" : "h-14 w-14"} text-[#e54a93] drop-shadow-sm`} />
+      </div>
+      <h1 className={`${isCompact ? "text-lg" : "text-xl sm:text-2xl"} font-bold font-serif mb-0.5 text-slate-900`}>
+        {title}
+      </h1>
+      <h2 className={`${isCompact ? "text-sm" : "text-base sm:text-lg"} font-black text-slate-900 mb-0.5 tracking-wide`}>
+        {schoolName}
+      </h2>
+      {schoolNameEn && (
+        <p className="text-[9px] font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded border border-pink-100 mb-1.5 uppercase tracking-wider inline-block">
+          {schoolNameEn}
+        </p>
+      )}
+      {subtitle && <div className="w-full mt-1">{subtitle}</div>}
     </div>
-    <div className="sm:hidden print:hidden mb-2">
-      <SchoolLogo className={`${isCompact ? "h-10 w-10" : "h-14 w-14"} text-[#e54a93] drop-shadow-sm`} />
-    </div>
-    <h1 className={`${isCompact ? "text-lg" : "text-xl sm:text-2xl"} font-bold font-serif mb-0.5 text-slate-900`}>
-      {title}
-    </h1>
-    <h2 className={`${isCompact ? "text-sm" : "text-base sm:text-lg"} font-black text-slate-900 mb-0.5 tracking-wide`}>
-      โรงเรียนศิริมงคลศึกษา บางบัวทอง
-    </h2>
-    <p className="text-[9px] font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded border border-pink-100 mb-1.5 uppercase tracking-wider inline-block">
-      Sirimongkolsuksa Bangbuathong School
-    </p>
-    {subtitle && <div className="w-full mt-1">{subtitle}</div>}
-  </div>
-);
+  );
+};
 
 export const PrintSignatureBox = ({
   role,

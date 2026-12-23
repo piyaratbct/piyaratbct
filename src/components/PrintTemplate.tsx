@@ -4,11 +4,20 @@ import { LessonRecord, Teacher } from '../types';
 import { hasAnyRole, hasRole, isOnlyTeachingUser } from '../lib/roleUtils';
 import { Printer, X, Eye, HelpCircle, Lock, ShieldCheck, ShieldAlert, User, CheckCircle, Edit3, XCircle } from 'lucide-react';
 import { PDFPrintHelper, PrintPageContainer, PrintHeader } from './PDFPrintHelper';
+import { useSchoolConfig, DEFAULT_SCHOOL_LOGO_URL } from '../contexts/SchoolConfigContext';
 
-export function SchoolLogo({ className = "h-24 w-24" }: { className?: string }) {
+export function SchoolLogo({
+  className = "h-24 w-24",
+  useDefaultOnly = false,
+}: {
+  className?: string;
+  useDefaultOnly?: boolean;
+}) {
+  const { logoUrl } = useSchoolConfig();
+  const src = useDefaultOnly ? DEFAULT_SCHOOL_LOGO_URL : logoUrl;
   return (
     <img 
-      src="https://lh3.googleusercontent.com/d/1D4vTEwUZf9twSndugG7kUIn30OBUR3jH" 
+      src={src} 
       alt="School Logo" 
       referrerPolicy="no-referrer"
       className={`${className} object-contain`} 
@@ -219,6 +228,8 @@ export function SignaturePadModal({ role, defaultName, onSave, onClose }: Signat
 }
 
 export function PrintTemplate({ record, teacher, academicHead, currentUser, customLogo, allowAcademicSignature = true, onUpdateRecord, onClose }: PrintTemplateProps) {
+  const { schoolName, schoolNameEn, customLogo: configCustomLogo } = useSchoolConfig();
+  const resolvedLogo = customLogo || configCustomLogo;
   const [signingRole, setSigningRole] = useState<'teacher' | 'deptHead' | null>(null);
   const [isCompact, setIsCompact] = useState(false);
 
@@ -442,12 +453,12 @@ export function PrintTemplate({ record, teacher, academicHead, currentUser, cust
           isCompact ? 'space-y-1.5 mb-4' : 'space-y-3 mb-8'
         }`}>
           <div className="mb-1 transition-transform duration-200 hover:scale-105 print:transform-none">
-            {customLogo ? (
+            {resolvedLogo ? (
               <div className={`relative rounded-2xl overflow-hidden border border-slate-300 shadow-xs flex items-center justify-center bg-white print:border-black ${
                 isCompact ? 'h-18 w-18' : 'h-28 w-28'
               }`}>
                 <img 
-                  src={customLogo} 
+                  src={resolvedLogo} 
                   alt="School Logo" 
                   decoding="async"
                   referrerPolicy="no-referrer"
@@ -466,12 +477,14 @@ export function PrintTemplate({ record, teacher, academicHead, currentUser, cust
             }`}>บันทึกผลการจัดการเรียนรู้และผลหลังสอนรายวิชา</h2>
             <span className={`font-black text-slate-900 tracking-wide block ${
               isCompact ? 'text-[10px]' : 'text-xs'
-            }`}>โรงเรียนศิริมงคลศึกษา บางบัวทอง</span>
-            <div className="w-full mt-0.5">
-              <span className={`font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded border border-pink-100 tracking-wider inline-block uppercase ${
-                isCompact ? 'text-[8px]' : 'text-[9px]'
-              }`}>Sirimongkolsuksa Bangbuathong School</span>
-            </div>
+            }`}>{schoolName}</span>
+            {schoolNameEn && (
+              <div className="w-full mt-0.5">
+                <span className={`font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded border border-pink-100 tracking-wider inline-block uppercase ${
+                  isCompact ? 'text-[8px]' : 'text-[9px]'
+                }`}>{schoolNameEn}</span>
+              </div>
+            )}
           </div>
         </div>
 

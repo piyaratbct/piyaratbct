@@ -1,6 +1,7 @@
 import React, {StrictMode, Component, ErrorInfo, ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import { SchoolConfigProvider } from './contexts/SchoolConfigContext';
 import './index.css';
 
 // Safely override window.alert and window.confirm to prevent SecurityError in sandboxed or cross-origin iframe environments,
@@ -103,7 +104,9 @@ class ErrorBoundary extends React.Component<any, any> {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <SchoolConfigProvider>
+        <App />
+      </SchoolConfigProvider>
     </ErrorBoundary>
   </StrictMode>,
 );
